@@ -71,7 +71,5 @@ template <class T> class SmrtPtr : public PointerAccess<T> {
         std::swap(block, other.block);
     }
 
-    std::size_t use_count() const { return block ? block->strong_refs : 0; }
-
     ~SmrtPtr() { reset(); }
 };

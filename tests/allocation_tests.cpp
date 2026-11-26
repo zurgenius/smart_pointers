@@ -64,7 +64,6 @@ TEST(SmrtPtrAllocationTest, FailedResetPreservesOldOwnershipAndDeletesNewObject)
 
     EXPECT_TRUE(failed);
     EXPECT_EQ(owner.get(), old);
-    EXPECT_EQ(owner.use_count(), 1u);
     EXPECT_EQ(old_destroyed, 0);
     EXPECT_EQ(new_destroyed, 1);
     owner.reset();

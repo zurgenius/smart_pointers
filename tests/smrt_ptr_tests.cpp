@@ -18,14 +18,13 @@ TEST(SmrtPtrTest, LastOwnerDestroysObject) {
     {
         SmrtPtr<Tracked> owner(new Tracked(destroyed));
 
-        EXPECT_EQ(owner.use_count(), 1u);
         EXPECT_EQ(destroyed, 0);
     }
 
     EXPECT_EQ(destroyed, 1);
 }
 
-TEST(SmrtPtrTest, EmptyPointersHaveNoOwners) {
+TEST(SmrtPtrTest, EmptyPointersStayEmpty) {
     SmrtPtr<int> empty;
     SmrtPtr<int> null = nullptr;
     int *raw = nullptr;
@@ -39,8 +38,6 @@ TEST(SmrtPtrTest, EmptyPointersHaveNoOwners) {
     EXPECT_FALSE(copy);
     EXPECT_FALSE(moved);
     EXPECT_EQ(empty.get(), nullptr);
-    EXPECT_EQ(typed_null.use_count(), 0u);
-    EXPECT_EQ(moved.use_count(), 0u);
 }
 
 TEST(SmrtPtrTest, CopiesShareObjectUntilLastOwnerResets) {
@@ -50,13 +47,11 @@ TEST(SmrtPtrTest, CopiesShareObjectUntilLastOwnerResets) {
         SmrtPtr<Tracked> copy(owner);
 
         EXPECT_EQ(copy.get(), owner.get());
-        EXPECT_EQ(owner.use_count(), 2u);
         copy->value = 99;
         EXPECT_EQ((*owner).value, 99);
 
         owner.reset();
         EXPECT_FALSE(owner);
-        EXPECT_EQ(copy.use_count(), 1u);
         EXPECT_EQ(destroyed, 0);
     }
     EXPECT_EQ(destroyed, 1);
@@ -67,12 +62,13 @@ TEST(SmrtPtrTest, DestroyingCopyLeavesOriginalAlive) {
     SmrtPtr<Tracked> owner(new Tracked(destroyed));
     {
         SmrtPtr<Tracked> copy(owner);
-        EXPECT_EQ(copy.use_count(), 2u);
+        EXPECT_EQ(copy.get(), owner.get());
     }
 
-    EXPECT_EQ(owner.use_count(), 1u);
     EXPECT_EQ(owner->value, 42);
     EXPECT_EQ(destroyed, 0);
+    owner.reset();
+    EXPECT_EQ(destroyed, 1);
 }
 
 TEST(SmrtPtrTest, MoveTransfersOwnershipWithoutAddingOwner) {
@@ -83,10 +79,10 @@ TEST(SmrtPtrTest, MoveTransfersOwnershipWithoutAddingOwner) {
     SmrtPtr<Tracked> target(std::move(source));
 
     EXPECT_FALSE(source);
-    EXPECT_EQ(source.use_count(), 0u);
     EXPECT_EQ(target.get(), raw);
-    EXPECT_EQ(target.use_count(), 1u);
     EXPECT_EQ(destroyed, 0);
+    target.reset();
+    EXPECT_EQ(destroyed, 1);
 }
 
 TEST(SmrtPtrTest, CopyAssignmentReleasesOldObject) {
@@ -98,8 +94,11 @@ TEST(SmrtPtrTest, CopyAssignmentReleasesOldObject) {
 
     EXPECT_EQ(destroyed, 1);
     EXPECT_EQ(target.get(), source.get());
-    EXPECT_EQ(target.use_count(), 2u);
-    EXPECT_EQ(target->value, 10);
+    source.reset();
+    EXPECT_EQ(destroyed, 1);
+    ASSERT_EQ(target->value, 10);
+    target.reset();
+    EXPECT_EQ(destroyed, 2);
 }
 
 TEST(SmrtPtrTest, MoveAssignmentReleasesOldObject) {
@@ -113,7 +112,8 @@ TEST(SmrtPtrTest, MoveAssignmentReleasesOldObject) {
     EXPECT_EQ(destroyed, 1);
     EXPECT_FALSE(source);
     EXPECT_EQ(target.get(), raw);
-    EXPECT_EQ(target.use_count(), 1u);
+    target.reset();
+    EXPECT_EQ(destroyed, 2);
 }
 
 TEST(SmrtPtrTest, AssignmentFromEmptyReleasesOwnership) {
@@ -142,22 +142,25 @@ TEST(SmrtPtrTest, SelfAssignmentAndSelfMovePreserveObject) {
     owner = std::move(alias);
 
     EXPECT_EQ(owner.get(), raw);
-    EXPECT_EQ(owner.use_count(), 1u);
     EXPECT_EQ(destroyed, 0);
+    owner.reset();
+    EXPECT_EQ(destroyed, 1);
 }
 
-TEST(SmrtPtrTest, AssigningOwnersOfSameObjectKeepsCorrectCount) {
+TEST(SmrtPtrTest, AssigningOwnersOfSameObjectPreservesLifetime) {
     int destroyed = 0;
     SmrtPtr<Tracked> first(new Tracked(destroyed));
     SmrtPtr<Tracked> second(first);
 
     first = second;
-    EXPECT_EQ(first.use_count(), 2u);
+    EXPECT_EQ(first.get(), second.get());
+    ASSERT_EQ(destroyed, 0);
 
     first = std::move(second);
     EXPECT_FALSE(second);
-    EXPECT_EQ(first.use_count(), 1u);
     EXPECT_EQ(destroyed, 0);
+    first.reset();
+    EXPECT_EQ(destroyed, 1);
 }
 
 TEST(SmrtPtrTest, ResetReplacesObjectAndCanBeRepeated) {
@@ -168,12 +171,10 @@ TEST(SmrtPtrTest, ResetReplacesObjectAndCanBeRepeated) {
 
     EXPECT_EQ(destroyed, 1);
     EXPECT_EQ(owner->value, 99);
-    EXPECT_EQ(owner.use_count(), 1u);
 
     owner.reset(nullptr);
     owner.reset();
     EXPECT_FALSE(owner);
-    EXPECT_EQ(owner.use_count(), 0u);
     EXPECT_EQ(destroyed, 2);
 }
 
@@ -188,7 +189,6 @@ TEST(SmrtPtrTest, SwapExchangesOwnersWithoutDeletingObjects) {
 
     EXPECT_FALSE(first);
     EXPECT_EQ(second.get(), raw);
-    EXPECT_EQ(second.use_count(), 1u);
     EXPECT_EQ(destroyed, 0);
 }
 
@@ -224,7 +224,6 @@ TEST(SmrtPtrTest, UpcastSharesOwnershipAndRetainsDerivedDeleter) {
         SmrtPtr<Base> base = derived;
 
         EXPECT_EQ(base.get(), static_cast<Base *>(derived.get()));
-        EXPECT_EQ(base.use_count(), 2u);
         derived.reset();
         EXPECT_EQ(destroyed, 0);
         EXPECT_EQ(base->value, 42);
@@ -236,7 +235,6 @@ TEST(SmrtPtrTest, RawDerivedPointerRetainsOriginalDeleter) {
     int destroyed = 0;
     {
         SmrtPtr<Base> base(new Derived(destroyed));
-        EXPECT_EQ(base.use_count(), 1u);
         base.reset(new Derived(destroyed));
         EXPECT_EQ(destroyed, 1);
     }
@@ -252,7 +250,6 @@ TEST(SmrtPtrTest, ConvertingMoveTransfersSameOwnership) {
 
     EXPECT_FALSE(derived);
     EXPECT_EQ(base.get(), static_cast<Base *>(raw));
-    EXPECT_EQ(base.use_count(), 1u);
     base.reset();
     EXPECT_EQ(destroyed, 1);
 }
@@ -264,11 +261,10 @@ TEST(SmrtPtrTest, ConvertingAssignmentsReleaseOldOwnership) {
 
     base = derived;
     EXPECT_EQ(destroyed, 1);
-    EXPECT_EQ(base.use_count(), 2u);
+    EXPECT_EQ(base.get(), static_cast<Base *>(derived.get()));
 
     base = std::move(derived);
     EXPECT_FALSE(derived);
-    EXPECT_EQ(base.use_count(), 1u);
     base.reset();
     EXPECT_EQ(destroyed, 2);
 }
@@ -310,11 +306,8 @@ TEST(SmrtPtrTest, ConvertingMoveKeepsOtherOwnersAndAdjustedPointer) {
     SmrtPtr<Right> target(std::move(source));
 
     EXPECT_EQ(source.get(), nullptr);
-    EXPECT_EQ(source.use_count(), 0u);
     EXPECT_EQ(target.get(), expected);
-    EXPECT_EQ(target.use_count(), 2u);
     peer.reset();
-    EXPECT_EQ(target.use_count(), 1u);
     EXPECT_EQ(target->value, 7);
     EXPECT_EQ(destroyed, 0);
     target.reset();
@@ -329,8 +322,6 @@ TEST(SmrtPtrTest, EmptyConvertingCopyAndMoveStayEmpty) {
     EXPECT_FALSE(source);
     EXPECT_FALSE(copy);
     EXPECT_FALSE(moved);
-    EXPECT_EQ(copy.use_count(), 0u);
-    EXPECT_EQ(moved.use_count(), 0u);
 }
 
 TEST(SmrtPtrTest, ConstConversionSharesObject) {
@@ -338,9 +329,9 @@ TEST(SmrtPtrTest, ConstConversionSharesObject) {
     SmrtPtr<const int> observer = owner;
 
     *owner = 99;
+    owner.reset();
 
     EXPECT_EQ(*observer, 99);
-    EXPECT_EQ(observer.use_count(), 2u);
 }
 
 TEST(SmrtPtrTest, SequenceRetainsElementsAndReleasesThemOnDestruction) {
@@ -350,15 +341,13 @@ TEST(SmrtPtrTest, SequenceRetainsElementsAndReleasesThemOnDestruction) {
         SmrtPtr<Tracked> value(new Tracked(destroyed));
         sequence->append(value);
 
-        EXPECT_EQ(value.use_count(), 2u);
         value.reset();
         EXPECT_EQ(destroyed, 0);
         EXPECT_EQ(sequence->get(0)->value, 42);
 
         // Exercise DynamicArray reallocation with non-trivial element ownership.
         sequence->append(SmrtPtr<Tracked>(new Tracked(destroyed, 99)));
-        EXPECT_EQ(sequence->get(0).use_count(), 1u);
-        EXPECT_EQ(sequence->get(1).use_count(), 1u);
+        EXPECT_EQ(sequence->get(1)->value, 99);
 
         SmrtPtr<Sequence<SmrtPtr<Tracked>>> copy = sequence;
         sequence.reset();

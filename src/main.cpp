@@ -7,19 +7,18 @@
 
 int main() {
     SmrtPtr<int> value(new int(42));
-    std::cout << "Начальный счётчик: " << value.use_count() << '\n';
+    std::cout << "Начальное значение: " << *value << '\n';
 
     {
         SmrtPtr<int> copy = value;
         SmrtPtr<int> moved(std::move(copy));
         *moved = 99;
 
-        std::cout << "После копирования и перемещения: " << value.use_count() << '\n';
         std::cout << "Источник перемещения пуст: " << std::boolalpha << !copy << '\n';
         std::cout << "Общее значение: " << *value << '\n';
     }
 
-    std::cout << "После выхода из блока: " << value.use_count() << '\n';
+    std::cout << "Значение после выхода из блока: " << *value << '\n';
 
     SmrtPtr<MutableArraySequence<SmrtPtr<int>>> array(new MutableArraySequence<SmrtPtr<int>>());
     SmrtPtr<Sequence<SmrtPtr<int>>> sequence = array;

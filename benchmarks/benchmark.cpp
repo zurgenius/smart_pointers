@@ -355,13 +355,7 @@ template <class P, class Factory>
 void run_access(TimingResults &results, const std::string &name, std::size_t count, Factory make) {
     P pointer = make();
     P other = make();
-    for (const std::string operation :
-         {"get", "dereference", "arrow", "bool", "swap", "use_count"}) {
-        if (operation == "use_count" &&
-            (std::is_pointer<P>::value || !std::is_copy_constructible<P>::value)) {
-            results.skipped(name, operation, count, "not_applicable");
-            continue;
-        }
+    for (const std::string operation : {"get", "dereference", "arrow", "bool", "swap"}) {
         // Select the operation outside the measured loop; no string dispatch per iteration.
         auto access = [&](auto read) {
             results.measure(
@@ -394,8 +388,6 @@ void run_access(TimingResults &results, const std::string &name, std::size_t cou
                 keep_value(other);
                 return std::uint64_t{0};
             });
-        } else if constexpr (!std::is_pointer<P>::value && std::is_copy_constructible<P>::value) {
-            access([&] { return pointer.use_count(); });
         }
     }
     clear_pointer(other);

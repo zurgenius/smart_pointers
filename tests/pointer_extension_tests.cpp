@@ -13,14 +13,18 @@ struct CountedElement {
 };
 
 TEST(PointerExtensionTest, SharedResetToCurrentAddressPreservesAllOwners) {
-    SmrtPtr<int> owner(new int(42));
-    SmrtPtr<int> copy(owner);
+    CountedElement::destroyed = 0;
+    SmrtPtr<CountedElement> owner(new CountedElement());
+    SmrtPtr<CountedElement> copy(owner);
 
     owner.reset(owner.get());
 
     EXPECT_EQ(owner.get(), copy.get());
-    EXPECT_EQ(owner.use_count(), 2u);
-    EXPECT_EQ(*copy, 42);
+    owner.reset();
+    ASSERT_EQ(CountedElement::destroyed, 0);
+    EXPECT_EQ(copy->value, 42);
+    copy.reset();
+    EXPECT_EQ(CountedElement::destroyed, 1);
 }
 
 TEST(PointerExtensionTest, UniqueMoveReleasesOldObjectAndEmptiesSource) {
@@ -133,7 +137,6 @@ TEST(PointerExtensionTest, SharedMoveFromOwnedChildSurvivesParentDeletion) {
     root = std::move(root->child);
 
     EXPECT_EQ(root.get(), child);
-    EXPECT_EQ(root.use_count(), 1u);
     EXPECT_EQ(root->value, 42);
 }
 
