@@ -1,0 +1,7 @@
+build/
+build-sanitize/
+build-release/
+results/
+__pycache__/
+program
+tests_runner
