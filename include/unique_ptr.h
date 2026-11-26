@@ -7,28 +7,23 @@
 #include <utility>
 
 template <class T> class UniquePtr : public PointerAccess<T> {
-    template <class> friend class UniquePtr;
-
-    const void *address = nullptr;
-    void (*destroy)(const void *) = nullptr;
+    template <class U>
+    using EnableOwnership = std::enable_if_t<
+        std::conjunction_v<std::is_convertible<U *, T *>,
+                           std::disjunction<std::is_same<std::remove_cv_t<U>, std::remove_cv_t<T>>,
+                                            std::has_virtual_destructor<T>>>>;
 
   public:
     UniquePtr(std::nullptr_t = nullptr) {}
 
-    template <class U, class = std::enable_if_t<std::is_convertible_v<U *, T *>>>
-    explicit UniquePtr(U *pointer)
-        : PointerAccess<T>(pointer), address(pointer), destroy(pointer_detail::delete_as<U>) {}
+    template <class U, class = EnableOwnership<U>>
+    explicit UniquePtr(U *pointer) : PointerAccess<T>(pointer) {}
 
     UniquePtr(const UniquePtr &) = delete;
-    UniquePtr(UniquePtr &&other)
-        : PointerAccess<T>(std::move(other)), address(std::exchange(other.address, nullptr)),
-          destroy(std::exchange(other.destroy, nullptr)) {}
+    UniquePtr(UniquePtr &&) = default;
 
-    template <class U, class = std::enable_if_t<std::is_convertible_v<U *, T *>>>
-    UniquePtr(UniquePtr<U> &&other)
-        : PointerAccess<T>(std::exchange(other.pointer, nullptr)),
-          address(std::exchange(other.address, nullptr)),
-          destroy(std::exchange(other.destroy, nullptr)) {}
+    template <class U, class = EnableOwnership<U>>
+    UniquePtr(UniquePtr<U> &&other) : PointerAccess<T>(other.release()) {}
 
     UniquePtr &operator=(UniquePtr other) {
         swap(other);
@@ -37,31 +32,19 @@ template <class T> class UniquePtr : public PointerAccess<T> {
     }
 
     void reset(std::nullptr_t = nullptr) {
-        const void *previous = address;
-        auto delete_object = destroy;
-        release();
-        if (previous) {
-            delete_object(previous);
-        }
+        static_assert(sizeof(T) > 0, "UniquePtr requires a complete type for deletion");
+        delete release();
     }
 
-    template <class U> void reset(U *value) {
+    template <class U, class = EnableOwnership<U>> void reset(U *value) {
         if (value != this->get()) {
             *this = UniquePtr(value);
         }
     }
 
-    void swap(UniquePtr &other) {
-        this->swap_pointer(other);
-        std::swap(address, other.address);
-        std::swap(destroy, other.destroy);
-    }
+    void swap(UniquePtr &other) { this->swap_pointer(other); }
 
-    T *release() {
-        address = nullptr;
-        destroy = nullptr;
-        return std::exchange(this->pointer, nullptr);
-    }
+    T *release() { return std::exchange(this->pointer, nullptr); }
 
     ~UniquePtr() { reset(); }
 };

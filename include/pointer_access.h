@@ -2,12 +2,6 @@
 
 #include <utility>
 
-namespace pointer_detail {
-
-template <class U> void delete_as(const void *address) { delete static_cast<const U *>(address); }
-
-} // namespace pointer_detail
-
 template <class T> class PointerAccess {
   protected:
     T *pointer = nullptr;

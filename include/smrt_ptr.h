@@ -22,8 +22,9 @@ template <class T> class SmrtPtr : public PointerAccess<T> {
         if (!pointer) {
             return nullptr;
         }
+        auto destroy = [](const void *address) { delete static_cast<const U *>(address); };
         try {
-            return new SmrtPtrControlBlock{1, pointer, pointer_detail::delete_as<U>};
+            return new SmrtPtrControlBlock{1, pointer, destroy};
         } catch (...) {
             delete pointer;
             throw;

@@ -62,20 +62,22 @@ TEST(PointerExtensionTest, UniqueReleaseTransfersCleanupToCaller) {
 
 struct ExtensionLeft {
     int padding = 1;
+    virtual ~ExtensionLeft() = default;
 };
 
 struct ExtensionBase {
     int value = 7;
+    virtual ~ExtensionBase() = default;
 };
 
 struct ExtensionDerived : ExtensionLeft, ExtensionBase {
     int &destroyed;
 
     explicit ExtensionDerived(int &destroyed) : destroyed(destroyed) {}
-    ~ExtensionDerived() { destroyed++; }
+    ~ExtensionDerived() override { destroyed++; }
 };
 
-TEST(PointerExtensionTest, UniqueUpcastRetainsOriginalNonvirtualDeleter) {
+TEST(PointerExtensionTest, UniqueUpcastCallsVirtualDestructor) {
     int destroyed = 0;
     {
         UniquePtr<ExtensionDerived> derived(new ExtensionDerived(destroyed));
@@ -89,15 +91,17 @@ TEST(PointerExtensionTest, UniqueUpcastRetainsOriginalNonvirtualDeleter) {
     EXPECT_EQ(destroyed, 1);
 }
 
-TEST(PointerExtensionTest, UniqueConvertingAssignmentDeletesBothOriginalTypes) {
+TEST(PointerExtensionTest, UniqueConvertingAssignmentAndResetDeleteDerived) {
     int destroyed = 0;
     UniquePtr<ExtensionBase> base(new ExtensionDerived(destroyed));
     UniquePtr<ExtensionDerived> derived(new ExtensionDerived(destroyed));
     base = std::move(derived);
     EXPECT_EQ(destroyed, 1);
     EXPECT_FALSE(derived);
-    base.reset();
+    base.reset(new ExtensionDerived(destroyed));
     EXPECT_EQ(destroyed, 2);
+    base.reset();
+    EXPECT_EQ(destroyed, 3);
 }
 
 TEST(PointerExtensionTest, UniqueEmptyAndReplacementAreConsistent) {
@@ -155,3 +159,10 @@ static_assert(std::is_constructible<UniquePtr<ExtensionBase>, UniquePtr<Extensio
 static_assert(
     !std::is_constructible<UniquePtr<ExtensionBase>, const UniquePtr<ExtensionDerived> &>::value);
 static_assert(!std::is_constructible<UniquePtr<ExtensionDerived>, UniquePtr<ExtensionBase>>::value);
+
+struct NonvirtualBase {};
+struct NonvirtualDerived : NonvirtualBase {};
+
+static_assert(sizeof(UniquePtr<int>) == sizeof(int *));
+static_assert(!std::is_constructible_v<UniquePtr<NonvirtualBase>, NonvirtualDerived *>);
+static_assert(!std::is_constructible_v<UniquePtr<NonvirtualBase>, UniquePtr<NonvirtualDerived>>);
