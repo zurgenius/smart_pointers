@@ -12,16 +12,8 @@ include_directories(include)
 add_executable(program src/main.cpp)
 target_include_directories(program PRIVATE examples/sequence)
 
-add_executable(pointer_benchmarks benchmarks/benchmark.cpp benchmarks/consumer.cpp)
-add_executable(pointer_memory_benchmarks benchmarks/memory_benchmark.cpp)
-set_target_properties(pointer_benchmarks pointer_memory_benchmarks PROPERTIES
-    INTERPROCEDURAL_OPTIMIZATION FALSE)
-
-add_library(benchmark_results STATIC benchmarks/results.cpp)
-add_executable(pointer_benchmark_report benchmarks/report.cpp)
-target_link_libraries(pointer_benchmark_report PRIVATE benchmark_results)
-add_executable(pointer_benchmark_check benchmarks/check_benchmarks.cpp)
-target_link_libraries(pointer_benchmark_check PRIVATE benchmark_results)
+add_executable(start_benchs EXCLUDE_FROM_ALL benchmarks/start_benchs.cpp benchmarks/benchmarks.cpp)
+set_target_properties(start_benchs PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 option(BUILD_TESTING "Build unit tests" ON)
 if(BUILD_TESTING)

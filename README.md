@@ -31,7 +31,7 @@ flowchart LR
     Demo["CLI-демо с Sequence"] --> Core
     Tests["Функциональные тесты"] --> Core
     Bench["Бенчмарки"] --> Core
-    Bench --> Report["Отчёт о времени и памяти"]
+    Bench --> Report["Отчёт о времени"]
 ```
 
 - `PointerAccess` отвечает за доступ к объекту и проверку на пустоту.
@@ -57,41 +57,22 @@ flowchart LR
 make run
 make tests
 make format
-make benchmark-check
 make benchmarks
 ```
 
-`make benchmarks` собирает Release-программы отдельно от GoogleTest и создаёт
-`results/timings.csv`, `results/memory.csv` и самостоятельный `results/report.html`
-с таблицами, графиками и выбором операции/размера нагрузки.
-Нужны CMake, компилятор C++17 и make. Измерения, построение отчёта и проверка бенчмарков написаны на C++.
-GoogleTest 1.14.0 загружается при первой конфигурации, как в прошлых лабах.
-Заголовки `Sequence` из lab4 включены в `examples/sequence` для сборки примера и тестов из клона.
+Команда `make benchmarks` собирает `start_benchs` в режиме Release и создаёт
+[HTML-отчёт](results/report.html). Аргументы для запуска не нужны.
 
-Другие параметры:
+- [start_benchs.cpp](benchmarks/start_benchs.cpp) читает шаблон, запускает замеры и подставляет результаты.
+- [benchmarks.cpp](benchmarks/benchmarks.cpp) содержит 24 сценария с явными циклами, запуском и остановкой таймера.
+- [helpers.h](benchmarks/helpers.h) содержит таймер и общие операции с указателями.
+- [report.html](benchmarks/report.html) задаёт таблицу, график и фильтры отчёта.
 
-```sh
-make benchmarks \
-  BENCH_ARGS="--sizes 1,1000,100000,1000000 --repeats 7 --copies 10 --max-batch 100000" \
-  MEMORY_ARGS="--sizes 1,1000,100000 --copies 10 --max-batch 1000000"
-```
+Размеры нагрузки — 1, 1000 и 100000 итераций. На сценарий приходится один прогрев
+и семь замеров. В отчёте показаны медиана, минимум и максимум в наносекундах на итерацию.
 
-Размеры — 1–100000000, повторы — 1–31, копии на объект — 1–1000.
-`--max-batch` ограничивает число одновременно хранимых оболочек. Пакетные сценарии выше
-предела получают `batch_limit`; потоковые продолжают выполнять заданное число итераций.
-Для полной матрицы на миллионе можно увеличить предел с учётом памяти временных хранилищ.
-
-## Измерения
-
-Матрица операций и методика: [benchmarks/README.md](benchmarks/README.md).
-Сырые копии адресов обозначены `raw_borrowed`: они не обеспечивают shared-владение.
-`std_shared` использует `shared_ptr(new T)`, `std_make_shared` измеряется отдельно для создания.
-Время измеряется после одного прогрева, без I/O внутри участка, с медианой/минимумом/максимумом.
-Подготовка и очистка вне таймера, если они не являются частью названного сценария.
-Compiler barrier удерживает измеряемые операции; контрольный `barrier_loop` не вычитается автоматически.
-Статусы `not_applicable`, `batch_limit`, `below_clock_resolution` не означают нулевую стоимость.
-Отдельная программа измеряет число запрошенных через `new` байтов.
-Размер оболочек и память ресурсов показаны отдельно; после cleanup проверяется ноль оставшихся байтов.
+Для тестов нужны CMake, make и компилятор C++17. GoogleTest загружается при первой конфигурации.
+Пример и тесты `Sequence` используют заголовки из `examples/sequence`.
 
 ## Санитайзеры
 
@@ -101,7 +82,6 @@ cmake -S . -B build-sanitize \
   -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 cmake --build build-sanitize
 ctest --test-dir build-sanitize --output-on-failure
-./build-sanitize/pointer_benchmark_check build-sanitize
 ```
 
 Санитайзеры проверяют корректность; их времена не используются для сравнения производительности.

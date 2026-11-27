@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бенчмарки умных указателей</title>
+<style>
+    :root { color-scheme: light dark; font: 16px system-ui, sans-serif; }
+    body { max-width: 62rem; margin: 3rem auto; padding: 0 1.25rem; }
+    h1 { margin-bottom: .4rem; }
+    p { line-height: 1.5; }
+    .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.5rem 0; }
+    label { display: grid; gap: .4rem; }
+    select { font: inherit; padding: .45rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td { padding: .7rem; border-bottom: 1px solid GrayText; }
+    th { text-align: left; }
+    td { text-align: right; font-variant-numeric: tabular-nums; }
+    meter { width: 100%; min-width: 7rem; }
+</style>
+</head>
+<body>
+<h1>Бенчмарки умных указателей</h1>
+<p>Время в наносекундах на итерацию. Один прогрев и семь замеров.</p>
+<div class="filters">
+    <label>Операция <select id="operation"></select></label>
+    <label>Итерации <select id="count"></select></label>
+</div>
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr><th>Модель</th><th>Медиана</th><th>Минимум</th><th>Максимум</th><th>Медиана на графике</th></tr>
+    </thead>
+    <tbody>
+<!-- RESULTS -->
+    </tbody>
+</table>
+</div>
+<p><code>raw_borrowed</code> копирует адрес без владения.
+<code>copy_fanout_destroy</code> включает 10 копий, а <code>base_move_roundtrip</code> — две передачи.
+Значение 0 означает, что таймер не различил длительность операции.</p>
+<script>
+    const rows = [...document.querySelectorAll("tbody tr")];
+    const operation = document.querySelector("#operation");
+    const count = document.querySelector("#count");
+
+    for (const name of new Set(rows.map(row => row.dataset.operation))) {
+        operation.add(new Option(name));
+    }
+    for (const size of new Set(rows.map(row => row.dataset.count))) {
+        count.add(new Option(Number(size).toLocaleString("ru-RU"), size));
+    }
+
+    function update() {
+        const visible = rows.filter(row =>
+            row.dataset.operation === operation.value && row.dataset.count === count.value);
+        const maximum = Math.max(1, ...visible.map(row => Number(row.cells[1].textContent)));
+        for (const row of rows) {
+            row.hidden = !visible.includes(row);
+            const meter = row.querySelector("meter");
+            meter.max = maximum;
+            meter.value = Number(row.cells[1].textContent);
+        }
+    }
+
+    operation.value = "create_destroy";
+    count.selectedIndex = count.options.length - 1;
+    operation.onchange = count.onchange = update;
+    update();
+</script>
+</body>
+</html>
