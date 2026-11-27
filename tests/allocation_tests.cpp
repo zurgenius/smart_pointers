@@ -83,3 +83,23 @@ TEST(SmrtPtrAllocationTest, UniqueOwnershipRequiresNoControlBlockAllocation) {
     EXPECT_TRUE(no_allocation);
     EXPECT_EQ(destroyed, 1);
 }
+
+TEST(SmrtPtrAllocationTest, FailedArrayResetPreservesOldArrayAndDeletesReplacement) {
+    int old_destroyed = 0;
+    int new_destroyed = 0;
+    SmrtPtr<AllocationTracked[]> owner(new AllocationTracked[2]{AllocationTracked(old_destroyed),
+                                                                AllocationTracked(old_destroyed)});
+    AllocationTracked *old = owner.get();
+    AllocationTracked *replacement =
+        new AllocationTracked[3]{AllocationTracked(new_destroyed), AllocationTracked(new_destroyed),
+                                 AllocationTracked(new_destroyed)};
+    fail_next_allocation = true;
+
+    EXPECT_THROW(owner.reset(replacement), std::bad_alloc);
+
+    EXPECT_EQ(owner.get(), old);
+    EXPECT_EQ(old_destroyed, 0);
+    EXPECT_EQ(new_destroyed, 3);
+    owner.reset();
+    EXPECT_EQ(old_destroyed, 2);
+}

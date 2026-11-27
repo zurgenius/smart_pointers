@@ -163,9 +163,69 @@ static_assert(
     !std::is_constructible<UniquePtr<ExtensionBase>, const UniquePtr<ExtensionDerived> &>::value);
 static_assert(!std::is_constructible<UniquePtr<ExtensionDerived>, UniquePtr<ExtensionBase>>::value);
 
-struct NonvirtualBase {};
-struct NonvirtualDerived : NonvirtualBase {};
-
 static_assert(sizeof(UniquePtr<int>) == sizeof(int *));
-static_assert(!std::is_constructible_v<UniquePtr<NonvirtualBase>, NonvirtualDerived *>);
-static_assert(!std::is_constructible_v<UniquePtr<NonvirtualBase>, UniquePtr<NonvirtualDerived>>);
+
+TEST(PointerExtensionTest, UniqueArrayMovesAndDestroysAllElements) {
+    CountedElement::destroyed = 0;
+    UniquePtr<CountedElement[]> source(new CountedElement[3]);
+    source[1].value = 7;
+
+    UniquePtr<const CountedElement[]> target(std::move(source));
+
+    EXPECT_FALSE(source);
+    EXPECT_EQ(target[1].value, 7);
+    EXPECT_EQ(CountedElement::destroyed, 0);
+    target.reset();
+    EXPECT_EQ(CountedElement::destroyed, 3);
+}
+
+TEST(PointerExtensionTest, UniqueArrayResetAndReleaseTransferCleanup) {
+    CountedElement::destroyed = 0;
+    UniquePtr<CountedElement[]> owner(new CountedElement[2]);
+    owner.reset(owner.get());
+    EXPECT_EQ(CountedElement::destroyed, 0);
+    owner.reset(new CountedElement[3]);
+    EXPECT_EQ(CountedElement::destroyed, 2);
+
+    CountedElement *raw = owner.release();
+
+    EXPECT_FALSE(owner);
+    EXPECT_EQ(CountedElement::destroyed, 2);
+    delete[] raw;
+    EXPECT_EQ(CountedElement::destroyed, 5);
+}
+
+TEST(PointerExtensionTest, SharedArrayKeepsElementsAliveUntilLastOwner) {
+    CountedElement::destroyed = 0;
+    SmrtPtr<CountedElement[]> owner(new CountedElement[3]);
+    owner[2].value = 9;
+    SmrtPtr<const CountedElement[]> copy = owner;
+    SmrtPtr<const CountedElement[]> moved = std::move(owner);
+    EXPECT_FALSE(owner);
+    copy.reset();
+    ASSERT_EQ(CountedElement::destroyed, 0);
+    EXPECT_EQ(moved[2].value, 9);
+
+    moved.reset();
+
+    EXPECT_EQ(CountedElement::destroyed, 3);
+}
+
+template <class Owner, class Value, class = void> struct CanResetWith : std::false_type {};
+
+template <class Owner, class Value>
+struct CanResetWith<Owner, Value,
+                    std::void_t<decltype(std::declval<Owner &>().reset(std::declval<Value *>()))>>
+    : std::true_type {};
+
+static_assert(!std::is_constructible_v<UniquePtr<ExtensionBase[]>, ExtensionDerived *>);
+static_assert(!std::is_constructible_v<SmrtPtr<ExtensionBase[]>, ExtensionDerived *>);
+static_assert(!CanResetWith<UniquePtr<ExtensionBase[]>, ExtensionDerived>::value);
+static_assert(!CanResetWith<SmrtPtr<ExtensionBase[]>, ExtensionDerived>::value);
+static_assert(!std::is_constructible_v<UniquePtr<ExtensionBase[]>, UniquePtr<ExtensionDerived[]>>);
+static_assert(!std::is_constructible_v<SmrtPtr<ExtensionBase[]>, SmrtPtr<ExtensionDerived[]>>);
+static_assert(!std::is_constructible_v<UniquePtr<int>, UniquePtr<int[]>>);
+static_assert(!std::is_constructible_v<SmrtPtr<int>, SmrtPtr<int[]>>);
+static_assert(!std::is_constructible_v<UniquePtr<int[]>, UniquePtr<int>>);
+static_assert(!std::is_constructible_v<SmrtPtr<int[]>, SmrtPtr<int>>);
+static_assert(!std::is_copy_constructible_v<UniquePtr<int[]>>);

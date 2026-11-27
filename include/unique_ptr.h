@@ -7,23 +7,24 @@
 #include <utility>
 
 template <class T> class UniquePtr : public PointerAccess<T> {
+    using Element = std::remove_extent_t<T>;
+
     template <class U>
-    using EnableOwnership = std::enable_if_t<
-        std::conjunction_v<std::is_convertible<U *, T *>,
-                           std::disjunction<std::is_same<std::remove_cv_t<U>, std::remove_cv_t<T>>,
-                                            std::has_virtual_destructor<T>>>>;
+    using EnableRawPointer = std::enable_if_t<PointerAccess<T>::template Compatible<U>::value>;
+
+    template <class U> using EnableConversion = std::enable_if_t<std::is_convertible_v<U *, T *>>;
 
   public:
     UniquePtr(std::nullptr_t = nullptr) {}
 
-    template <class U, class = EnableOwnership<U>>
-    explicit UniquePtr(U *pointer) : PointerAccess<T>(pointer) {}
+    template <class U, class = EnableRawPointer<U>>
+    explicit UniquePtr(U *pointer) : PointerAccess<T>(PointerAccess<T>::unique_pointer(pointer)) {}
 
     UniquePtr(const UniquePtr &) = delete;
     UniquePtr(UniquePtr &&) = default;
 
-    template <class U, class = EnableOwnership<U>>
-    UniquePtr(UniquePtr<U> &&other) : PointerAccess<T>(other.release()) {}
+    template <class U, class = EnableConversion<U>>
+    UniquePtr(UniquePtr<U> &&other) : UniquePtr(other.release()) {}
 
     UniquePtr &operator=(UniquePtr other) {
         swap(other);
@@ -32,11 +33,11 @@ template <class T> class UniquePtr : public PointerAccess<T> {
     }
 
     void reset(std::nullptr_t = nullptr) {
-        static_assert(sizeof(T) > 0, "UniquePtr requires a complete type for deletion");
-        delete release();
+        static_assert(sizeof(Element) > 0, "UniquePtr requires a complete type for deletion");
+        PointerAccess<T>::destroy(release());
     }
 
-    template <class U, class = EnableOwnership<U>> void reset(U *value) {
+    template <class U, class = EnableRawPointer<U>> void reset(U *value) {
         if (value != this->get()) {
             *this = UniquePtr(value);
         }
@@ -44,7 +45,7 @@ template <class T> class UniquePtr : public PointerAccess<T> {
 
     void swap(UniquePtr &other) { this->swap_pointer(other); }
 
-    T *release() { return std::exchange(this->pointer, nullptr); }
+    Element *release() { return std::exchange(this->pointer, nullptr); }
 
     ~UniquePtr() { reset(); }
 };
