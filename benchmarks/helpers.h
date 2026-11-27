@@ -1,12 +1,14 @@
 #pragma once
 
+#include "dynamic_array.h"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <type_traits>
 #include <utility>
-#include <vector>
 
 inline constexpr int repeats = 7;
 inline constexpr int copies_per_object = 10;
@@ -43,7 +45,7 @@ class Timer {
     void start() { started = Clock::now(); }
 
     void stop(int run) {
-        const auto ended = Clock::now();
+        const Clock::time_point ended = Clock::now();
         if (run > 0) {
             samples[run - 1] = std::chrono::duration<double, std::nano>(ended - started).count();
         }
@@ -58,21 +60,15 @@ class Timer {
 // Keeps measured values visible to GCC and Clang in optimized builds.
 template <class T> void keep(const T &value) { asm volatile("" : : "g"(&value) : "memory"); }
 
-template <class P> auto address(const P &pointer) {
-    if constexpr (std::is_pointer_v<P>) {
-        return pointer;
-    } else {
-        return pointer.get();
-    }
-}
+template <class P, class T> P make_pointer() { return P(new T); }
 
-template <class P> decltype(auto) move_from(P &pointer) {
-    if constexpr (std::is_pointer_v<P>) {
-        return std::exchange(pointer, nullptr);
-    } else {
-        return std::move(pointer);
-    }
-}
+inline Object *address(Object *pointer) { return pointer; }
+
+template <class P> Object *address(const P &pointer) { return pointer.get(); }
+
+template <class T> T *move_from(T *&pointer) { return std::exchange(pointer, nullptr); }
+
+template <class P> P &&move_from(P &pointer) { return std::move(pointer); }
 
 template <class P> void reset(P &pointer) {
     if constexpr (std::is_pointer_v<P>) {
@@ -104,7 +100,7 @@ template <class P> void move_into(P &target, P &source) {
     target = move_from(source);
 }
 
-template <class P> auto release_address(P &pointer) {
+template <class P> Object *release_address(P &pointer) {
     if constexpr (std::is_pointer_v<P>) {
         return move_from(pointer);
     } else {
@@ -120,35 +116,62 @@ template <class P> void swap_pointers(P &first, P &second) {
     }
 }
 
-template <class P> struct Batch {
-    std::vector<P> items;
+// Хранит пакет указателей в заранее выделенных слотах для замеров.
+// Добавляет указатели, даёт доступ по индексу и очищает пакет.
+// clear(false) очищает заимствованные сырые указатели без удаления объектов.
+template <class P> class Batch {
+    DynamicArray<std::optional<P>> slots;
+    int size = 0;
 
-    explicit Batch(int capacity) { items.reserve(capacity); }
+  public:
+    explicit Batch(int capacity) : slots(capacity) {}
     Batch(const Batch &) = delete;
     Batch &operator=(const Batch &) = delete;
 
-    template <class Make> void fill(int count, Make make) {
+    template <class U> P &append(U &&value) {
+        P &pointer = slots.get(size).emplace(std::forward<U>(value));
+        ++size;
+        return pointer;
+    }
+
+    P &operator[](int index) { return *slots.get(index); }
+
+    void fill(int count, P (*make)()) {
         for (int i = 0; i < count; ++i) {
-            keep(items.emplace_back(make()));
+            keep(append(make()));
         }
     }
 
-    void clear() {
-        if constexpr (std::is_pointer_v<P>) {
-            for (auto &pointer : items) {
-                reset(pointer);
-            }
+    void fill_empty(int count) {
+        for (int i = 0; i < count; ++i) {
+            append(P{});
         }
-        items.clear();
+    }
+
+    void clear(bool owns_objects = true) {
+        while (size != 0) {
+            std::optional<P> &slot = slots.get(--size);
+            if constexpr (std::is_pointer_v<P>) {
+                if (owns_objects) {
+                    reset(*slot);
+                }
+            }
+            slot.reset();
+        }
     }
 
     ~Batch() { clear(); }
 };
 
-template <class P, class D, class B> struct Model {
-    using Pointer = P;
-    using DerivedPointer = D;
-    using BasePointer = B;
+struct BenchmarkRun {
+    DynamicArray<Measurement> &results;
+    int count;
+
+    void add(const char *operation, const char *model, Timing timing) {
+        const int index = results.get_size();
+        results.resize(index + 1);
+        results.set(index, {operation, model, count, timing});
+    }
 };
 
-std::vector<Measurement> run_benchmarks();
+DynamicArray<Measurement> run_benchmarks();

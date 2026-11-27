@@ -18,16 +18,19 @@ int main() {
         std::string report((std::istreambuf_iterator<char>(input)),
                            std::istreambuf_iterator<char>());
         constexpr std::string_view marker = "<!-- RESULTS -->";
-        const auto position = report.find(marker);
+        const std::size_t position = report.find(marker);
         if (position == std::string::npos) {
             throw std::runtime_error("Report template is missing the results marker");
         }
         std::ostringstream rows;
         rows << std::fixed << std::setprecision(3);
-        for (const auto &[operation, model, count, timing] : run_benchmarks()) {
-            rows << "<tr data-operation=\"" << operation << "\" data-count=\"" << count
-                 << "\"><th scope=\"row\">" << model << "</th><td>" << timing.median << "</td><td>"
-                 << timing.minimum << "</td><td>" << timing.maximum
+        const DynamicArray<Measurement> measurements = run_benchmarks();
+        for (int i = 0; i < measurements.get_size(); ++i) {
+            const Measurement &measurement = measurements.get(i);
+            rows << "<tr data-operation=\"" << measurement.operation << "\" data-count=\""
+                 << measurement.count << "\"><th scope=\"row\">" << measurement.model << "</th><td>"
+                 << measurement.timing.median << "</td><td>" << measurement.timing.minimum
+                 << "</td><td>" << measurement.timing.maximum
                  << "</td><td><meter min=\"0\"></meter></td></tr>\n";
         }
         report.replace(position, marker.size(), rows.str());

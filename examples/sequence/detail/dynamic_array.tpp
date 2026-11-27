@@ -40,6 +40,13 @@ DynamicArray<T>::DynamicArray(const DynamicArray<T> &other) : data(nullptr), siz
     }
 }
 
+template <class T> T &DynamicArray<T>::get(int index) {
+    if (index < 0 || index >= size) {
+        throw std::out_of_range("Index out of range");
+    }
+    return data[index];
+}
+
 template <class T> const T &DynamicArray<T>::get(int index) const {
     if (index < 0 || index >= size) {
         throw std::out_of_range("Index out of range");

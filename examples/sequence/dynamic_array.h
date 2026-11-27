@@ -13,6 +13,7 @@ template <class T> class DynamicArray {
     DynamicArray(const T *items, int count);
     DynamicArray(const DynamicArray<T> &other);
 
+    T &get(int index);
     const T &get(int index) const;
     const T &operator[](int index) const;
 

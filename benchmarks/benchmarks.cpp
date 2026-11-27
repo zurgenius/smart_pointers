@@ -16,12 +16,12 @@ Timing barrier_loop(int count) {
     return time.result(count);
 }
 
-template <class Make> Timing create_destroy(int count, Make make) {
+template <class P> Timing create_destroy(int count, P (*make)()) {
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
         for (int i = 0; i < count; ++i) {
-            auto pointer = make();
+            P pointer = make();
             keep(pointer);
             reset(pointer);
         }
@@ -30,13 +30,13 @@ template <class Make> Timing create_destroy(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing batch_create(int count, Make make) {
-    Batch<decltype(make())> batch(count);
+template <class P> Timing batch_create(int count, P (*make)()) {
+    Batch<P> batch(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
         for (int i = 0; i < count; ++i) {
-            keep(batch.items.emplace_back(make()));
+            keep(batch.append(make()));
         }
         time.stop(run);
         batch.clear();
@@ -44,8 +44,8 @@ template <class Make> Timing batch_create(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing batch_destroy(int count, Make make) {
-    Batch<decltype(make())> batch(count);
+template <class P> Timing batch_destroy(int count, P (*make)()) {
+    Batch<P> batch(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         batch.fill(count, make);
@@ -56,68 +56,68 @@ template <class Make> Timing batch_destroy(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing copy_construct(int count, Make make) {
-    std::vector<decltype(make())> copies;
-    copies.reserve(count);
-    auto source = make();
+template <class P> Timing copy_construct(int count, P (*make)()) {
+    Batch<P> copies(count);
+    P source = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
         for (int i = 0; i < count; ++i) {
-            keep(copies.emplace_back(source));
+            keep(copies.append(source));
         }
         time.stop(run);
-        copies.clear();
+        copies.clear(false);
     }
     reset(source);
     return time.result(count);
 }
 
-template <class Make> Timing copy_assign_empty(int count, Make make) {
-    std::vector<decltype(make())> targets(count);
-    auto source = make();
+template <class P> Timing copy_assign_empty(int count, P (*make)()) {
+    Batch<P> targets(count);
+    P source = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
+        targets.fill_empty(count);
         time.start();
-        for (auto &target : targets) {
-            keep(target = source);
+        for (int i = 0; i < count; ++i) {
+            keep(targets[i] = source);
         }
         time.stop(run);
-        std::fill(targets.begin(), targets.end(), decltype(source){});
+        targets.clear(false);
     }
     reset(source);
     return time.result(count);
 }
 
-template <class Make> Timing copy_assign_replace(int count, Make make) {
-    Batch<decltype(make())> original(1), targets(count);
+template <class P> Timing copy_assign_replace(int count, P (*make)()) {
+    Batch<P> original(1), targets(count);
     original.fill(1, make);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         targets.fill(count, make);
         time.start();
-        for (auto &target : targets.items) {
-            copy_into(target, original.items[0]);
+        for (int i = 0; i < count; ++i) {
+            P &target = targets[i];
+            copy_into(target, original[0]);
             keep(target);
         }
         time.stop(run);
-        targets.items.clear(); // Raw targets borrow the original address after assignment.
+        targets.clear(false); // Raw targets borrow the original address after assignment.
     }
     return time.result(count);
 }
 
-template <class Make> Timing copy_fanout_destroy(int count, Make make) {
-    std::vector<decltype(make())> copies;
-    copies.reserve(copies_per_object);
+template <class P> Timing copy_fanout_destroy(int count, P (*make)()) {
+    Batch<P> copies(copies_per_object);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
         for (int i = 0; i < count; ++i) {
-            auto source = make();
+            P source = make();
             for (int copy = 0; copy < copies_per_object; ++copy) {
-                keep(copies.emplace_back(source));
+                keep(copies.append(source));
             }
-            copies.clear();
+            copies.clear(false);
             reset(source);
         }
         time.stop(run);
@@ -125,32 +125,14 @@ template <class Make> Timing copy_fanout_destroy(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing move_construct(int count, Make make) {
-    Batch<decltype(make())> sources(count), targets(count);
+template <class P> Timing move_construct(int count, P (*make)()) {
+    Batch<P> sources(count), targets(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         sources.fill(count, make);
-        time.start();
-        for (auto &source : sources.items) {
-            keep(targets.items.emplace_back(move_from(source)));
-        }
-        time.stop(run);
-        sources.clear();
-        targets.clear();
-    }
-    return time.result(count);
-}
-
-template <class Make> Timing move_assign_empty(int count, Make make) {
-    Batch<decltype(make())> sources(count), targets(count);
-    Timer time;
-    for (int run = 0; run <= repeats; ++run) {
-        sources.fill(count, make);
-        targets.items.resize(count);
         time.start();
         for (int i = 0; i < count; ++i) {
-            move_into(targets.items[i], sources.items[i]);
-            keep(targets.items[i]);
+            keep(targets.append(move_from(sources[i])));
         }
         time.stop(run);
         sources.clear();
@@ -159,16 +141,34 @@ template <class Make> Timing move_assign_empty(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing move_assign_replace(int count, Make make) {
-    Batch<decltype(make())> sources(count), targets(count);
+template <class P> Timing move_assign_empty(int count, P (*make)()) {
+    Batch<P> sources(count), targets(count);
+    Timer time;
+    for (int run = 0; run <= repeats; ++run) {
+        sources.fill(count, make);
+        targets.fill_empty(count);
+        time.start();
+        for (int i = 0; i < count; ++i) {
+            move_into(targets[i], sources[i]);
+            keep(targets[i]);
+        }
+        time.stop(run);
+        sources.clear();
+        targets.clear();
+    }
+    return time.result(count);
+}
+
+template <class P> Timing move_assign_replace(int count, P (*make)()) {
+    Batch<P> sources(count), targets(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         sources.fill(count, make);
         targets.fill(count, make);
         time.start();
         for (int i = 0; i < count; ++i) {
-            move_into(targets.items[i], sources.items[i]);
-            keep(targets.items[i]);
+            move_into(targets[i], sources[i]);
+            keep(targets[i]);
         }
         time.stop(run);
         sources.clear();
@@ -177,15 +177,15 @@ template <class Make> Timing move_assign_replace(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing reset_empty(int count, Make make) {
-    Batch<decltype(make())> sources(count);
+template <class P> Timing reset_empty(int count, P (*make)()) {
+    Batch<P> sources(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         sources.fill(count, make);
         time.start();
-        for (auto &source : sources.items) {
-            reset(source);
-            keep(source);
+        for (int i = 0; i < count; ++i) {
+            reset(sources[i]);
+            keep(sources[i]);
         }
         time.stop(run);
         sources.clear();
@@ -193,15 +193,15 @@ template <class Make> Timing reset_empty(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing release(int count, Make make) {
-    Batch<decltype(make())> sources(count);
-    Batch<decltype(address(sources.items.front()))> released(count);
+template <class P> Timing release(int count, P (*make)()) {
+    Batch<P> sources(count);
+    Batch<Object *> released(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         sources.fill(count, make);
         time.start();
-        for (auto &source : sources.items) {
-            keep(released.items.emplace_back(release_address(source)));
+        for (int i = 0; i < count; ++i) {
+            keep(released.append(release_address(sources[i])));
         }
         time.stop(run);
         released.clear();
@@ -210,8 +210,8 @@ template <class Make> Timing release(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing get(int count, Make make) {
-    auto pointer = make();
+template <class P> Timing get(int count, P (*make)()) {
+    P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         std::uintptr_t sum = 0;
@@ -227,8 +227,8 @@ template <class Make> Timing get(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing dereference(int count, Make make) {
-    auto pointer = make();
+template <class P> Timing dereference(int count, P (*make)()) {
+    P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         std::uint64_t sum = 0;
@@ -244,8 +244,8 @@ template <class Make> Timing dereference(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing arrow(int count, Make make) {
-    auto pointer = make();
+template <class P> Timing arrow(int count, P (*make)()) {
+    P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         std::uint64_t sum = 0;
@@ -261,8 +261,8 @@ template <class Make> Timing arrow(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing to_bool(int count, Make make) {
-    auto pointer = make();
+template <class P> Timing to_bool(int count, P (*make)()) {
+    P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         int nonempty = 0;
@@ -278,11 +278,11 @@ template <class Make> Timing to_bool(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing swap(int count, Make make) {
-    Batch<decltype(make())> pair(2);
+template <class P> Timing swap(int count, P (*make)()) {
+    Batch<P> pair(2);
     pair.fill(2, make);
-    auto &first = pair.items[0];
-    auto &second = pair.items[1];
+    P &first = pair[0];
+    P &second = pair[1];
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
@@ -309,12 +309,12 @@ template <class P> Timing empty_construct_destroy(int count) {
     return time.result(count);
 }
 
-template <class Make> Timing reset_new(int count, Make make) {
-    Batch<decltype(make())> owner(1);
+template <class P> Timing reset_new(int count, P (*make)()) {
+    Batch<P> owner(1);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         owner.fill(1, make);
-        auto &pointer = owner.items[0];
+        P &pointer = owner[0];
         time.start();
         for (int i = 0; i < count; ++i) {
             replace(pointer, new Object);
@@ -326,8 +326,8 @@ template <class Make> Timing reset_new(int count, Make make) {
     return time.result(count);
 }
 
-template <class Make> Timing reset_current_guard(int count, Make make) {
-    auto pointer = make();
+template <class P> Timing reset_current_guard(int count, P (*make)()) {
+    P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
@@ -377,10 +377,10 @@ template <class D, class B> Timing upcast_move_construct(int count) {
     Batch<B> targets(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
-        sources.fill(count, [] { return D(new Derived); });
+        sources.fill(count, make_pointer<D, Derived>);
         time.start();
-        for (auto &source : sources.items) {
-            keep(targets.items.emplace_back(move_from(source)));
+        for (int i = 0; i < count; ++i) {
+            keep(targets.append(move_from(sources[i])));
         }
         time.stop(run);
         sources.clear();
@@ -389,66 +389,65 @@ template <class D, class B> Timing upcast_move_construct(int count) {
     return time.result(count);
 }
 
-std::vector<Measurement> run_benchmarks() {
-    std::vector<Measurement> results;
+template <class P, class D, class B> void run_model(BenchmarkRun &bench, const char *model) {
+    int count = bench.count;
+    P (*make)() = make_pointer<P, Object>;
+    const char *copy_model = std::is_pointer_v<P> ? "raw_borrowed" : model;
+
+    bench.add("create_destroy", model, create_destroy<P>(count, make));
+    bench.add("batch_create", model, batch_create<P>(count, make));
+    bench.add("batch_destroy", model, batch_destroy<P>(count, make));
+    if constexpr (std::is_copy_constructible_v<P>) {
+        bench.add("copy_construct", copy_model, copy_construct<P>(count, make));
+        bench.add("copy_assign_empty", copy_model, copy_assign_empty<P>(count, make));
+        bench.add("copy_assign_replace", copy_model, copy_assign_replace<P>(count, make));
+        bench.add("copy_fanout_destroy", copy_model, copy_fanout_destroy<P>(count, make));
+    }
+    bench.add("move_construct", model, move_construct<P>(count, make));
+    bench.add("move_assign_empty", model, move_assign_empty<P>(count, make));
+    bench.add("move_assign_replace", model, move_assign_replace<P>(count, make));
+    bench.add("reset_empty", model, reset_empty<P>(count, make));
+    if constexpr (std::is_pointer_v<P> || !std::is_copy_constructible_v<P>) {
+        bench.add("release", model, release<P>(count, make));
+    }
+    bench.add("get", model, get<P>(count, make));
+    bench.add("dereference", model, dereference<P>(count, make));
+    bench.add("arrow", model, arrow<P>(count, make));
+    bench.add("bool", model, to_bool<P>(count, make));
+    bench.add("swap", model, swap<P>(count, make));
+    bench.add("empty_construct_destroy", model, empty_construct_destroy<P>(count));
+    bench.add("reset_new", model, reset_new<P>(count, make));
+    if constexpr (std::is_same_v<P, SmrtPtr<Object>> || std::is_same_v<P, UniquePtr<Object>>) {
+        bench.add("reset_current_guard", model, reset_current_guard<P>(count, make));
+    }
+    if constexpr (std::is_copy_constructible_v<D>) {
+        bench.add("upcast_copy_destroy", copy_model, upcast_copy_destroy<D, B>(count));
+    }
+    bench.add("base_move_roundtrip", model, base_move_roundtrip<D, B>(count));
+    bench.add("upcast_move_construct", model, upcast_move_construct<D, B>(count));
+}
+
+std::shared_ptr<Object> make_shared_pointer() { return std::make_shared<Object>(); }
+
+DynamicArray<Measurement> run_benchmarks() {
+    DynamicArray<Measurement> results;
     for (int count : {1, 1000, 100000}) {
-        auto add = [&](const char *operation, const char *model, Timing timing) {
-            results.push_back({operation, model, count, timing});
-        };
-        add("barrier_loop", "control", barrier_loop(count));
+        BenchmarkRun bench{results, count};
+        bench.add("barrier_loop", "control", barrier_loop(count));
 
-        auto run = [&](const char *model, auto types) {
-            using P = typename decltype(types)::Pointer;
-            using D = typename decltype(types)::DerivedPointer;
-            using B = typename decltype(types)::BasePointer;
-            auto make = [] { return P(new Object); };
-            const char *copy_model = std::is_pointer_v<P> ? "raw_borrowed" : model;
-
-            add("create_destroy", model, create_destroy(count, make));
-            add("batch_create", model, batch_create(count, make));
-            add("batch_destroy", model, batch_destroy(count, make));
-            if constexpr (std::is_copy_constructible_v<P>) {
-                add("copy_construct", copy_model, copy_construct(count, make));
-                add("copy_assign_empty", copy_model, copy_assign_empty(count, make));
-                add("copy_assign_replace", copy_model, copy_assign_replace(count, make));
-                add("copy_fanout_destroy", copy_model, copy_fanout_destroy(count, make));
-            }
-            add("move_construct", model, move_construct(count, make));
-            add("move_assign_empty", model, move_assign_empty(count, make));
-            add("move_assign_replace", model, move_assign_replace(count, make));
-            add("reset_empty", model, reset_empty(count, make));
-            if constexpr (std::is_pointer_v<P> || !std::is_copy_constructible_v<P>) {
-                add("release", model, release(count, make));
-            }
-            add("get", model, get(count, make));
-            add("dereference", model, dereference(count, make));
-            add("arrow", model, arrow(count, make));
-            add("bool", model, to_bool(count, make));
-            add("swap", model, swap(count, make));
-            add("empty_construct_destroy", model, empty_construct_destroy<P>(count));
-            add("reset_new", model, reset_new(count, make));
-            if constexpr (std::is_same_v<P, SmrtPtr<Object>> ||
-                          std::is_same_v<P, UniquePtr<Object>>) {
-                add("reset_current_guard", model, reset_current_guard(count, make));
-            }
-            if constexpr (std::is_copy_constructible_v<D>) {
-                add("upcast_copy_destroy", copy_model, upcast_copy_destroy<D, B>(count));
-            }
-            add("base_move_roundtrip", model, base_move_roundtrip<D, B>(count));
-            add("upcast_move_construct", model, upcast_move_construct<D, B>(count));
-        };
-
-        run("raw", Model<Object *, Derived *, Base *>{});
-        run("smrt_ptr", Model<SmrtPtr<Object>, SmrtPtr<Derived>, SmrtPtr<Base>>{});
-        run("std_shared",
-            Model<std::shared_ptr<Object>, std::shared_ptr<Derived>, std::shared_ptr<Base>>{});
-        auto make_shared = [] { return std::make_shared<Object>(); };
-        add("create_destroy", "std_make_shared", create_destroy(count, make_shared));
-        add("batch_create", "std_make_shared", batch_create(count, make_shared));
-        add("batch_destroy", "std_make_shared", batch_destroy(count, make_shared));
-        run("unique_ptr", Model<UniquePtr<Object>, UniquePtr<Derived>, UniquePtr<Base>>{});
-        run("std_unique",
-            Model<std::unique_ptr<Object>, std::unique_ptr<Derived>, std::unique_ptr<Base>>{});
+        run_model<Object *, Derived *, Base *>(bench, "raw");
+        run_model<SmrtPtr<Object>, SmrtPtr<Derived>, SmrtPtr<Base>>(bench, "smrt_ptr");
+        run_model<std::shared_ptr<Object>, std::shared_ptr<Derived>, std::shared_ptr<Base>>(
+            bench, "std_shared");
+        bench.add("create_destroy", "std_make_shared",
+                  create_destroy<std::shared_ptr<Object>>(count, make_shared_pointer));
+        bench.add("batch_create", "std_make_shared",
+                  batch_create<std::shared_ptr<Object>>(count, make_shared_pointer));
+        bench.add("batch_destroy", "std_make_shared",
+                  batch_destroy<std::shared_ptr<Object>>(count, make_shared_pointer));
+        run_model<UniquePtr<Object>, UniquePtr<Derived>, UniquePtr<Base>>(bench, "unique_ptr");
+        run_model<std::unique_ptr<Object>, std::unique_ptr<Derived>, std::unique_ptr<Base>>(
+            bench, "std_unique");
     }
     return results;
 }

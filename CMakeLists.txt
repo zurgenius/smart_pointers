@@ -13,6 +13,7 @@ add_executable(program src/main.cpp)
 target_include_directories(program PRIVATE examples/sequence)
 
 add_executable(start_benchs EXCLUDE_FROM_ALL benchmarks/start_benchs.cpp benchmarks/benchmarks.cpp)
+target_include_directories(start_benchs PRIVATE examples/sequence)
 set_target_properties(start_benchs PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE)
 
 option(BUILD_TESTING "Build unit tests" ON)
