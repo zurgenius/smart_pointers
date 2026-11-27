@@ -4,8 +4,6 @@
 
 #include <memory>
 
-namespace {
-
 Timing barrier_loop(int count) {
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
@@ -390,8 +388,6 @@ template <class D, class B> Timing upcast_move_construct(int count) {
     }
     return time.result(count);
 }
-
-} // namespace
 
 std::vector<Measurement> run_benchmarks() {
     std::vector<Measurement> results;
