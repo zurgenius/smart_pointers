@@ -20,7 +20,4 @@ template <class T> class Option {
 
         return value;
     }
-
-    static Option<T> None() { return Option<T>(); }
-    static Option<T> Some(const T &val) { return Option<T>(val); }
 };

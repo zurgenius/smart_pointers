@@ -7,8 +7,8 @@
 #include <new>
 #include <utility>
 
-constexpr int repeats = 7;
-constexpr int copies_per_object = 10;
+const int repeats = 7;
+const int copies_per_object = 10;
 
 struct Object {
     unsigned long long value = 42;
@@ -70,52 +70,38 @@ template <class T> T *move_from(T *&pointer) { return std::exchange(pointer, nul
 
 template <class P> P &&move_from(P &pointer) { return std::move(pointer); }
 
-template <class P> constexpr bool raw_pointer = false;
-template <class T> constexpr bool raw_pointer<T *> = true;
+template <class P> void reset(P &pointer) { pointer.reset(); }
+template <class T> void reset(T *&pointer) { delete std::exchange(pointer, nullptr); }
 
-template <class P> void reset(P &pointer) {
-    if constexpr (raw_pointer<P>) {
-        delete std::exchange(pointer, nullptr);
-    } else {
-        pointer.reset();
-    }
+template <class P> void replace(P &pointer, Object *object) { pointer.reset(object); }
+template <class T> void replace(T *&pointer, Object *object) {
+    delete std::exchange(pointer, object);
 }
 
-template <class P> void replace(P &pointer, Object *object) {
-    if constexpr (raw_pointer<P>) {
-        delete std::exchange(pointer, object);
-    } else {
-        pointer.reset(object);
-    }
-}
-
-template <class P> void copy_into(P &target, const P &source) {
-    if constexpr (raw_pointer<P>) {
-        reset(target);
-    }
+template <class P> void copy_into(P &target, const P &source) { target = source; }
+template <class T> void copy_into(T *&target, T *const &source) {
+    reset(target);
     target = source;
 }
 
-template <class P> void move_into(P &target, P &source) {
-    if constexpr (raw_pointer<P>) {
-        reset(target);
-    }
+template <class P> void move_into(P &target, P &source) { target = move_from(source); }
+template <class T> void move_into(T *&target, T *&source) {
+    reset(target);
     target = move_from(source);
 }
 
-template <class P> Object *release_address(P &pointer) {
-    if constexpr (raw_pointer<P>) {
-        return move_from(pointer);
-    } else {
-        return pointer.release();
-    }
+template <class P> Object *release_address(P &pointer) { return pointer.release(); }
+template <class T> Object *release_address(T *&pointer) { return move_from(pointer); }
+
+template <class P> void swap_pointers(P &first, P &second) { first.swap(second); }
+template <class T> void swap_pointers(T *&first, T *&second) {
+    first = std::exchange(second, first);
 }
 
-template <class P> void swap_pointers(P &first, P &second) {
-    if constexpr (raw_pointer<P>) {
-        first = std::exchange(second, first);
-    } else {
-        first.swap(second);
+template <class P> void clear_raw_pointer(P &, bool) {}
+template <class T> void clear_raw_pointer(T *&pointer, bool owns_object) {
+    if (owns_object) {
+        reset(pointer);
     }
 }
 
@@ -156,11 +142,7 @@ template <class P> class Batch {
     void clear(bool owns_objects = true) {
         while (size != 0) {
             P *slot = slots.get(--size);
-            if constexpr (raw_pointer<P>) {
-                if (owns_objects) {
-                    reset(*slot);
-                }
-            }
+            clear_raw_pointer(*slot, owns_objects);
             slot->~P();
         }
     }

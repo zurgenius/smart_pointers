@@ -6,8 +6,8 @@
 #include <stdlib.h>
 
 // Подменяет выделение памяти только в отдельном исполняемом файле.
-static bool fail_next_allocation = false;
-constexpr int allocation_failure = 1;
+bool fail_next_allocation = false;
+const int allocation_failure = 1;
 
 void *operator new(std::size_t size) {
     if (fail_next_allocation) {

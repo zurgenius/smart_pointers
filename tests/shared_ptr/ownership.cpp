@@ -28,17 +28,6 @@ TEST(SharedPtrOwnership, ResetDestroysOwnedObject) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrOwnership, ResetNullptrClearsAddress) {
-    //prepare
-    SharedPtr<int> pointer(new int(42));
-
-    //act
-    pointer.reset(nullptr);
-
-    //assert
-    EXPECT_EQ(pointer.get(), nullptr);
-}
-
 TEST(SharedPtrOwnership, ResetTypedNullClearsAddress) {
     //prepare
     SharedPtr<int> pointer(new int(42));

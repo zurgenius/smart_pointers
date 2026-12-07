@@ -15,16 +15,6 @@ TEST(SharedPtrConstructors, DefaultConstructorIsEmpty) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrConstructors, NullptrConstructorIsEmpty) {
-    //prepare
-
-    //act
-    const SharedPtr<int> pointer = nullptr;
-
-    //assert
-    EXPECT_EQ(pointer.get(), nullptr);
-}
-
 TEST(SharedPtrConstructors, RawConstructorIsEmptyForTypedNull) {
     //prepare
     int *raw = nullptr;

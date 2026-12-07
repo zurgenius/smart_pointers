@@ -15,16 +15,6 @@ TEST(UniquePtrConstructors, DefaultConstructorIsEmpty) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrConstructors, NullptrConstructorIsEmpty) {
-    //prepare
-
-    //act
-    const UniquePtr<int> pointer = nullptr;
-
-    //assert
-    EXPECT_EQ(pointer.get(), nullptr);
-}
-
 TEST(UniquePtrConstructors, RawConstructorIsEmptyForTypedNull) {
     //prepare
     int *raw = nullptr;

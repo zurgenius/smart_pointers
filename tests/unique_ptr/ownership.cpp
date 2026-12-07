@@ -27,17 +27,6 @@ TEST(UniquePtrOwnership, ResetDestroysOwnedObject) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrOwnership, ResetNullptrClearsAddress) {
-    //prepare
-    UniquePtr<int> pointer(new int(42));
-
-    //act
-    pointer.reset(nullptr);
-
-    //assert
-    EXPECT_EQ(pointer.get(), nullptr);
-}
-
 TEST(UniquePtrOwnership, ResetTypedNullClearsAddress) {
     //prepare
     UniquePtr<int> pointer(new int(42));

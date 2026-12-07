@@ -19,7 +19,7 @@ int main() {
         }
         std::string report((std::istreambuf_iterator<char>(input)),
                            std::istreambuf_iterator<char>());
-        constexpr std::string_view marker = "<!-- RESULTS -->";
+        const std::string_view marker = "<!-- RESULTS -->";
         const std::size_t position = report.find(marker);
         if (position == std::string::npos) {
             throw std::runtime_error("Report template is missing the results marker");

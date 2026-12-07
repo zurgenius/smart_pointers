@@ -52,15 +52,15 @@ template <class T> const T &ArraySequence<T>::get(int index) const {
 }
 
 template <class T> Option<T> ArraySequence<T>::try_get_first() const {
-    return count == 0 ? Option<T>::None() : Option<T>::Some(array.get(0));
+    return count == 0 ? Option<T>() : Option<T>(array.get(0));
 }
 
 template <class T> Option<T> ArraySequence<T>::try_get_last() const {
-    return count == 0 ? Option<T>::None() : Option<T>::Some(array.get(count - 1));
+    return count == 0 ? Option<T>() : Option<T>(array.get(count - 1));
 }
 
 template <class T> Option<T> ArraySequence<T>::try_get(int index) const {
-    return (index < 0 || index >= count) ? Option<T>::None() : Option<T>::Some(array.get(index));
+    return (index < 0 || index >= count) ? Option<T>() : Option<T>(array.get(index));
 }
 
 template <class T> int ArraySequence<T>::get_count() const { return count; }
