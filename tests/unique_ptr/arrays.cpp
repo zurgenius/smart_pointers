@@ -193,48 +193,48 @@ TEST(UniquePtrArrays, SelfMovePreservesArray) {
     EXPECT_EQ(target.get(), raw);
 }
 
-TEST(UniquePtrArrays, ResetClearsArrayAddress) {
+TEST(UniquePtrArrays, DestroyResourceClearsArrayAddress) {
     //prepare
     UniquePtr<int[]> pointer(new int[2]{7, 42});
 
     //act
-    pointer.reset();
+    pointer.destroy_resource();
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrArrays, ResetAcceptsEmptyPointer) {
+TEST(UniquePtrArrays, DestroyResourceAcceptsEmptyPointer) {
     //prepare
     UniquePtr<int[]> pointer;
 
     //act
-    pointer.reset();
+    pointer.destroy_resource();
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrArrays, ResetCurrentAddressPreservesArray) {
+TEST(UniquePtrArrays, ReplaceResourceWithCurrentAddressPreservesArray) {
     //prepare
     UniquePtr<int[]> pointer(new int[2]{7, 42});
     int *raw = pointer.get();
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
     EXPECT_EQ(pointer[1], 42);
 }
 
-TEST(UniquePtrArrays, ResetReplacesArray) {
+TEST(UniquePtrArrays, ReplaceResourceReplacesArray) {
     //prepare
     UniquePtr<int[]> pointer(new int[1]{7});
     int *replacement = new int[2]{42, 43};
 
     //act
-    pointer.reset(replacement);
+    pointer.replace_resource(replacement);
 
     //assert
     EXPECT_EQ(pointer.get(), replacement);
@@ -380,7 +380,7 @@ TEST(UniquePtrArrays, ReleaseTransfersCleanupToCaller) {
     delete[] result;
 }
 
-TEST(UniquePtrArrays, ResetRejectsArrayUpcast) {
+TEST(UniquePtrArrays, ReplaceResourceRejectsArrayUpcast) {
     //prepare
     struct Base {
         virtual ~Base() = default;
@@ -388,7 +388,7 @@ TEST(UniquePtrArrays, ResetRejectsArrayUpcast) {
     struct Derived : Base {};
 
     //act
-    const bool allowed = can_reset<UniquePtr<Base[]>, Derived *>(0);
+    const bool allowed = can_replace_resource<UniquePtr<Base[]>, Derived *>(0);
 
     //assert
     EXPECT_FALSE(allowed);

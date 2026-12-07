@@ -63,7 +63,7 @@ TEST(SharedPtrAssignment, MoveAssignmentFromOwnedChildKeepsChildObject) {
     };
     SharedPtr<Node> root(new Node());
     Node *child = new Node();
-    root->child.reset(child);
+    root->child.replace_resource(child);
 
     //act
     root = std::move(root->child);

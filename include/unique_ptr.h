@@ -10,7 +10,6 @@ template <class T> class UniquePtr {
     // Можно ли инициализировать T* из U*?
     template <class U> using Compatible = std::enable_if_t<std::is_convertible_v<U *, T *>>;
 
-    
     // Запрещает владеть наследником через базу с невиртуальным деструктором.
     template <class U,
               std::enable_if_t<std::is_same_v<const volatile U, const volatile T>, int> = 0>
@@ -36,8 +35,9 @@ template <class T> class UniquePtr {
 
     // Операции владения
     UniquePtr &operator=(UniquePtr other);
-    void reset();
-    template <class U, class = Compatible<U>, std::size_t = sizeof(U)> void reset(U *value);
+    void destroy_resource();
+    template <class U, class = Compatible<U>, std::size_t = sizeof(U)>
+    void replace_resource(U *value);
     void swap(UniquePtr &other);
     T *release();
 };
@@ -65,8 +65,9 @@ template <class T> class UniquePtr<T[]> {
 
     // Операции владения
     UniquePtr &operator=(UniquePtr other);
-    void reset();
-    template <class U, class = Compatible<U>, std::size_t = sizeof(U)> void reset(U *value);
+    void destroy_resource();
+    template <class U, class = Compatible<U>, std::size_t = sizeof(U)>
+    void replace_resource(U *value);
     void swap(UniquePtr &other);
     T *release();
 };

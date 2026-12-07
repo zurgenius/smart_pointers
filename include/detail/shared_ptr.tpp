@@ -4,8 +4,11 @@ template <class T> struct SharedPtrObjectBlock : SharedPtrControlBlock {
     // Запоминает объект вместе с исходным типом.
     explicit SharedPtrObjectBlock(T *value) : object(value) {}
 
+    ~SharedPtrObjectBlock() override { destroy_resource(); }
+
+  private:
     // Уничтожает объект через указатель исходного типа.
-    ~SharedPtrObjectBlock() override { delete object; }
+    void destroy_resource() { delete object; }
 };
 
 template <class T> struct SharedPtrArrayBlock : SharedPtrControlBlock {
@@ -14,8 +17,11 @@ template <class T> struct SharedPtrArrayBlock : SharedPtrControlBlock {
     // Запоминает адрес первого элемента управляемого массива.
     explicit SharedPtrArrayBlock(T *value) : array(value) {}
 
+    ~SharedPtrArrayBlock() override { destroy_resource(); }
+
+  private:
     // Уничтожает все элементы и освобождает массив.
-    ~SharedPtrArrayBlock() override { delete[] array; }
+    void destroy_resource() { delete[] array; }
 };
 
 // SharedPtr для одиночных объектов.
@@ -50,10 +56,10 @@ template <class T>
 template <class U, class>
 SharedPtr<T>::SharedPtr(SharedPtr<U> &&other)
     : SharedPtrOwner(std::move(other)), pointer(other.get()) {
-    other.reset();
+    other.delete_ownership();
 }
 
-template <class T> SharedPtr<T>::~SharedPtr() { reset(); }
+template <class T> SharedPtr<T>::~SharedPtr() { delete_ownership(); }
 
 // Доступ
 
@@ -69,16 +75,16 @@ template <class T> SharedPtr<T>::operator bool() const { return pointer != nullp
 
 template <class T> SharedPtr<T> &SharedPtr<T>::operator=(SharedPtr other) {
     swap(other);
-    other.reset();
+    other.delete_ownership();
     return *this;
 }
 
-template <class T> void SharedPtr<T>::reset() {
+template <class T> void SharedPtr<T>::delete_ownership() {
     pointer = nullptr;
     release_block();
 }
 
-template <class T> template <class U, class> void SharedPtr<T>::reset(U *value) {
+template <class T> template <class U, class> void SharedPtr<T>::replace_resource(U *value) {
     if (value != pointer) {
         SharedPtr incoming(value);
         swap(incoming);
@@ -123,10 +129,10 @@ template <class T>
 template <class U, class>
 SharedPtr<T[]>::SharedPtr(SharedPtr<U[]> &&other)
     : SharedPtrOwner(std::move(other)), pointer(other.get()) {
-    other.reset();
+    other.delete_ownership();
 }
 
-template <class T> SharedPtr<T[]>::~SharedPtr() { reset(); }
+template <class T> SharedPtr<T[]>::~SharedPtr() { delete_ownership(); }
 
 // Доступ
 
@@ -140,16 +146,16 @@ template <class T> SharedPtr<T[]>::operator bool() const { return pointer != nul
 
 template <class T> SharedPtr<T[]> &SharedPtr<T[]>::operator=(SharedPtr other) {
     swap(other);
-    other.reset();
+    other.delete_ownership();
     return *this;
 }
 
-template <class T> void SharedPtr<T[]>::reset() {
+template <class T> void SharedPtr<T[]>::delete_ownership() {
     pointer = nullptr;
     release_block();
 }
 
-template <class T> template <class U, class> void SharedPtr<T[]>::reset(U *value) {
+template <class T> template <class U, class> void SharedPtr<T[]>::replace_resource(U *value) {
     if (value != pointer) {
         SharedPtr incoming(value);
         swap(incoming);

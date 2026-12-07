@@ -14,7 +14,7 @@ template <class T>
 template <class U, class>
 UniquePtr<T>::UniquePtr(UniquePtr<U> &&other) : UniquePtr(other.release()) {}
 
-template <class T> UniquePtr<T>::~UniquePtr() { reset(); }
+template <class T> UniquePtr<T>::~UniquePtr() { destroy_resource(); }
 
 // Доступ
 
@@ -30,16 +30,18 @@ template <class T> UniquePtr<T>::operator bool() const { return pointer != nullp
 
 template <class T> UniquePtr<T> &UniquePtr<T>::operator=(UniquePtr other) {
     swap(other);
-    other.reset();
+    other.destroy_resource();
     return *this;
 }
 
-template <class T> void UniquePtr<T>::reset() {
+template <class T> void UniquePtr<T>::destroy_resource() {
     T *empty = nullptr;
-    reset(empty);
+    replace_resource(empty);
 }
 
-template <class T> template <class U, class, std::size_t> void UniquePtr<T>::reset(U *value) {
+template <class T>
+template <class U, class, std::size_t>
+void UniquePtr<T>::replace_resource(U *value) {
     check_deletion<U>();
     if (pointer != value) {
         T *old = pointer;
@@ -85,7 +87,7 @@ template <class T>
 template <class U, class>
 UniquePtr<T[]>::UniquePtr(UniquePtr<U[]> &&other) : pointer(other.release()) {}
 
-template <class T> UniquePtr<T[]>::~UniquePtr() { reset(); }
+template <class T> UniquePtr<T[]>::~UniquePtr() { destroy_resource(); }
 
 // Доступ
 
@@ -99,16 +101,18 @@ template <class T> UniquePtr<T[]>::operator bool() const { return pointer != nul
 
 template <class T> UniquePtr<T[]> &UniquePtr<T[]>::operator=(UniquePtr other) {
     swap(other);
-    other.reset();
+    other.destroy_resource();
     return *this;
 }
 
-template <class T> void UniquePtr<T[]>::reset() {
+template <class T> void UniquePtr<T[]>::destroy_resource() {
     T *empty = nullptr;
-    reset(empty);
+    replace_resource(empty);
 }
 
-template <class T> template <class U, class, std::size_t> void UniquePtr<T[]>::reset(U *value) {
+template <class T>
+template <class U, class, std::size_t>
+void UniquePtr<T[]>::replace_resource(U *value) {
     if (pointer != value) {
         T *old = pointer;
         pointer = value;

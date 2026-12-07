@@ -25,7 +25,7 @@ template <class P> Timing create_destroy(int count, P (*make)()) {
         for (int i = 0; i < count; ++i) {
             P pointer = make();
             keep(pointer);
-            reset(pointer);
+            clear_pointer(pointer);
         }
         time.stop(run);
     }
@@ -70,7 +70,7 @@ template <class P> Timing copy_construct(int count, P (*make)()) {
         time.stop(run);
         copies.clear(false);
     }
-    reset(source);
+    clear_pointer(source);
     return time.result(count);
 }
 
@@ -87,7 +87,7 @@ template <class P> Timing copy_assign_empty(int count, P (*make)()) {
         time.stop(run);
         targets.clear(false);
     }
-    reset(source);
+    clear_pointer(source);
     return time.result(count);
 }
 
@@ -120,7 +120,7 @@ template <class P> Timing copy_fanout_destroy(int count, P (*make)()) {
                 keep(copies.append(source));
             }
             copies.clear(false);
-            reset(source);
+            clear_pointer(source);
         }
         time.stop(run);
     }
@@ -179,14 +179,14 @@ template <class P> Timing move_assign_replace(int count, P (*make)()) {
     return time.result(count);
 }
 
-template <class P> Timing reset_empty(int count, P (*make)()) {
+template <class P> Timing measure_clear_pointer(int count, P (*make)()) {
     Batch<P> sources(count);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         sources.fill(count, make);
         time.start();
         for (int i = 0; i < count; ++i) {
-            reset(sources[i]);
+            clear_pointer(sources[i]);
             keep(sources[i]);
         }
         time.stop(run);
@@ -222,7 +222,7 @@ template <class P> Timing get(int count, P (*make)()) {
         }
         time.stop(run);
     }
-    reset(pointer);
+    clear_pointer(pointer);
     return time.result(count);
 }
 
@@ -239,7 +239,7 @@ template <class P> Timing dereference(int count, P (*make)()) {
         keep(sum);
         time.stop(run);
     }
-    reset(pointer);
+    clear_pointer(pointer);
     return time.result(count);
 }
 
@@ -256,7 +256,7 @@ template <class P> Timing arrow(int count, P (*make)()) {
         keep(sum);
         time.stop(run);
     }
-    reset(pointer);
+    clear_pointer(pointer);
     return time.result(count);
 }
 
@@ -273,7 +273,7 @@ template <class P> Timing to_bool(int count, P (*make)()) {
         keep(nonempty);
         time.stop(run);
     }
-    reset(pointer);
+    clear_pointer(pointer);
     return time.result(count);
 }
 
@@ -308,7 +308,7 @@ template <class P> Timing empty_construct_destroy(int count) {
     return time.result(count);
 }
 
-template <class P> Timing reset_new(int count, P (*make)()) {
+template <class P> Timing replace_resource(int count, P (*make)()) {
     Batch<P> owner(1);
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
@@ -325,14 +325,14 @@ template <class P> Timing reset_new(int count, P (*make)()) {
     return time.result(count);
 }
 
-template <class P> Timing reset_current_guard(int count, P (*make)()) {
+template <class P> Timing replace_current_resource(int count, P (*make)()) {
     P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
         for (int i = 0; i < count; ++i) {
             keep(pointer);
-            pointer.reset(pointer.get());
+            pointer.replace_resource(pointer.get());
         }
         time.stop(run);
     }
@@ -350,7 +350,7 @@ template <class D, class B> Timing upcast_copy_destroy(int count) {
         }
         time.stop(run);
     }
-    reset(source);
+    clear_pointer(source);
     return time.result(count);
 }
 
@@ -367,7 +367,7 @@ template <class D, class B> Timing base_move_roundtrip(int count) {
         }
         time.stop(run);
     }
-    reset(first);
+    clear_pointer(first);
     return time.result(count);
 }
 
@@ -399,7 +399,7 @@ template <class P> void copy_benchmarks(BenchmarkRun &bench, const char *model, 
 template <class P> struct OptionalBenchmarks {
     void (*copy)(BenchmarkRun &, const char *, P (*)()) = nullptr;
     Timing (*release)(int, P (*)()) = nullptr;
-    Timing (*reset_current)(int, P (*)()) = nullptr;
+    Timing (*replace_current)(int, P (*)()) = nullptr;
     Timing (*upcast_copy)(int) = nullptr;
     const char *copy_model = nullptr;
 };
@@ -419,7 +419,7 @@ void run_model(BenchmarkRun &bench, const char *model, OptionalBenchmarks<P> opt
     bench.add("move_construct", model, move_construct<P>(count, make));
     bench.add("move_assign_empty", model, move_assign_empty<P>(count, make));
     bench.add("move_assign_replace", model, move_assign_replace<P>(count, make));
-    bench.add("reset_empty", model, reset_empty<P>(count, make));
+    bench.add("clear_pointer", model, measure_clear_pointer<P>(count, make));
     if (optional.release) {
         bench.add("release", model, optional.release(count, make));
     }
@@ -429,9 +429,9 @@ void run_model(BenchmarkRun &bench, const char *model, OptionalBenchmarks<P> opt
     bench.add("bool", model, to_bool<P>(count, make));
     bench.add("swap", model, swap<P>(count, make));
     bench.add("empty_construct_destroy", model, empty_construct_destroy<P>(count));
-    bench.add("reset_new", model, reset_new<P>(count, make));
-    if (optional.reset_current) {
-        bench.add("reset_current_guard", model, optional.reset_current(count, make));
+    bench.add("replace_resource", model, replace_resource<P>(count, make));
+    if (optional.replace_current) {
+        bench.add("replace_current_resource", model, optional.replace_current(count, make));
     }
     if (optional.upcast_copy) {
         bench.add("upcast_copy_destroy", copy_model, optional.upcast_copy(count));
@@ -454,7 +454,8 @@ DynamicArray<Measurement> run_benchmarks() {
                                                 "raw_borrowed"});
         run_model<SharedPtr<Object>, SharedPtr<Derived>, SharedPtr<Base>>(
             bench, "smrt_ptr",
-            {copy_benchmarks<SharedPtr<Object>>, nullptr, reset_current_guard<SharedPtr<Object>>,
+            {copy_benchmarks<SharedPtr<Object>>, nullptr,
+             replace_current_resource<SharedPtr<Object>>,
              upcast_copy_destroy<SharedPtr<Derived>, SharedPtr<Base>>});
         run_model<std::shared_ptr<Object>, std::shared_ptr<Derived>, std::shared_ptr<Base>>(
             bench, "std_shared",
@@ -468,7 +469,7 @@ DynamicArray<Measurement> run_benchmarks() {
                   batch_destroy<std::shared_ptr<Object>>(count, make_shared_pointer));
         run_model<UniquePtr<Object>, UniquePtr<Derived>, UniquePtr<Base>>(
             bench, "unique_ptr",
-            {nullptr, release<UniquePtr<Object>>, reset_current_guard<UniquePtr<Object>>});
+            {nullptr, release<UniquePtr<Object>>, replace_current_resource<UniquePtr<Object>>});
         run_model<std::unique_ptr<Object>, std::unique_ptr<Derived>, std::unique_ptr<Base>>(
             bench, "std_unique", {nullptr, release<std::unique_ptr<Object>>});
     }

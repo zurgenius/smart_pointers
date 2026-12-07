@@ -23,10 +23,10 @@ int main() {
     SharedPtr<MutableArraySequence<SharedPtr<int>>> array(
         new MutableArraySequence<SharedPtr<int>>());
     SharedPtr<Sequence<SharedPtr<int>>> sequence = array;
-    array.reset();
+    array.delete_ownership();
     sequence->append(value);
     sequence->append(SharedPtr<int>(new int(7)));
-    value.reset();
+    value.delete_ownership();
 
     std::cout << "Значения остаются у Sequence:";
     for (int index = 0; index < sequence->get_count(); index++) {

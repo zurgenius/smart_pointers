@@ -193,48 +193,48 @@ TEST(SharedPtrArrays, SelfMovePreservesArray) {
     EXPECT_EQ(target.get(), raw);
 }
 
-TEST(SharedPtrArrays, ResetClearsArrayAddress) {
+TEST(SharedPtrArrays, DeleteOwnershipClearsArrayAddress) {
     //prepare
     SharedPtr<int[]> pointer(new int[2]{7, 42});
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrArrays, ResetAcceptsEmptyPointer) {
+TEST(SharedPtrArrays, DeleteOwnershipAcceptsEmptyPointer) {
     //prepare
     SharedPtr<int[]> pointer;
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrArrays, ResetCurrentAddressPreservesArray) {
+TEST(SharedPtrArrays, ReplaceResourceWithCurrentAddressPreservesArray) {
     //prepare
     SharedPtr<int[]> pointer(new int[2]{7, 42});
     int *raw = pointer.get();
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
     EXPECT_EQ(pointer[1], 42);
 }
 
-TEST(SharedPtrArrays, ResetReplacesArray) {
+TEST(SharedPtrArrays, ReplaceResourceReplacesArray) {
     //prepare
     SharedPtr<int[]> pointer(new int[1]{7});
     int *replacement = new int[2]{42, 43};
 
     //act
-    pointer.reset(replacement);
+    pointer.replace_resource(replacement);
 
     //assert
     EXPECT_EQ(pointer.get(), replacement);
@@ -389,7 +389,7 @@ TEST(SharedPtrArrays, CopyAssignmentAcceptsEmptySource) {
     EXPECT_EQ(target.get(), nullptr);
 }
 
-TEST(SharedPtrArrays, ResetOfOneOwnerKeepsArrayAlive) {
+TEST(SharedPtrArrays, DeleteOwnershipOfOneOwnerKeepsArrayAlive) {
     //prepare
     SharedPtr<std::shared_ptr<int>[]> pointer(
         new std::shared_ptr<int>[1]{std::make_shared<int>(42)});
@@ -397,13 +397,13 @@ TEST(SharedPtrArrays, ResetOfOneOwnerKeepsArrayAlive) {
     std::weak_ptr<int> observed = other[0];
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_FALSE(observed.expired());
 }
 
-TEST(SharedPtrArrays, ResetRejectsArrayUpcast) {
+TEST(SharedPtrArrays, ReplaceResourceRejectsArrayUpcast) {
     //prepare
     struct Base {
         virtual ~Base() = default;
@@ -411,7 +411,7 @@ TEST(SharedPtrArrays, ResetRejectsArrayUpcast) {
     struct Derived : Base {};
 
     //act
-    const bool allowed = can_reset<SharedPtr<Base[]>, Derived *>(0);
+    const bool allowed = can_replace_resource<SharedPtr<Base[]>, Derived *>(0);
 
     //assert
     EXPECT_FALSE(allowed);

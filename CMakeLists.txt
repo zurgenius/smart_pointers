@@ -51,7 +51,7 @@ if(BUILD_TESTING)
     target_link_libraries(allocation_tests PRIVATE GTest::gtest_main)
     gtest_discover_tests(allocation_tests)
 
-    foreach(operation RAW MOVE RESET)
+    foreach(operation RAW MOVE REPLACE)
         add_test(NAME UniquePtrNonvirtualBase.${operation}
             COMMAND ${CMAKE_CXX_COMPILER} -std=c++17 -fsyntax-only
                 -I${CMAKE_CURRENT_SOURCE_DIR}/include -DREJECT_${operation}

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <memory>
 #include <new>
 #include <utility>
 
@@ -64,29 +65,40 @@ template <class P, class T> P make_pointer() { return P(new T); }
 
 Object *address(Object *pointer);
 
+template <class T> class SharedPtr;
+
 template <class P> Object *address(const P &pointer) { return pointer.get(); }
 
 template <class T> T *move_from(T *&pointer) { return std::exchange(pointer, nullptr); }
 
 template <class P> P &&move_from(P &pointer) { return std::move(pointer); }
 
-template <class P> void reset(P &pointer) { pointer.reset(); }
-template <class T> void reset(T *&pointer) { delete std::exchange(pointer, nullptr); }
+template <class P> void clear_pointer(P &pointer) { pointer.destroy_resource(); }
+template <class T> void clear_pointer(SharedPtr<T> &pointer) { pointer.delete_ownership(); }
+template <class T> void clear_pointer(std::shared_ptr<T> &pointer) { pointer.reset(); }
+template <class T, class D> void clear_pointer(std::unique_ptr<T, D> &pointer) { pointer.reset(); }
+template <class T> void clear_pointer(T *&pointer) { delete std::exchange(pointer, nullptr); }
 
-template <class P> void replace(P &pointer, Object *object) { pointer.reset(object); }
+template <class P> void replace(P &pointer, Object *object) { pointer.replace_resource(object); }
+template <class T> void replace(std::shared_ptr<T> &pointer, Object *object) {
+    pointer.reset(object);
+}
+template <class T> void replace(std::unique_ptr<T> &pointer, Object *object) {
+    pointer.reset(object);
+}
 template <class T> void replace(T *&pointer, Object *object) {
     delete std::exchange(pointer, object);
 }
 
 template <class P> void copy_into(P &target, const P &source) { target = source; }
 template <class T> void copy_into(T *&target, T *const &source) {
-    reset(target);
+    clear_pointer(target);
     target = source;
 }
 
 template <class P> void move_into(P &target, P &source) { target = move_from(source); }
 template <class T> void move_into(T *&target, T *&source) {
-    reset(target);
+    clear_pointer(target);
     target = move_from(source);
 }
 
@@ -101,7 +113,7 @@ template <class T> void swap_pointers(T *&first, T *&second) {
 template <class P> void clear_raw_pointer(P &, bool) {}
 template <class T> void clear_raw_pointer(T *&pointer, bool owns_object) {
     if (owns_object) {
-        reset(pointer);
+        clear_pointer(pointer);
     }
 }
 

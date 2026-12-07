@@ -15,12 +15,12 @@ int main() {
 
     //act
     UniquePtr<Base> pointer(std::move(source));
-#elif defined(REJECT_RESET)
+#elif defined(REJECT_REPLACE)
     UniquePtr<Base> pointer;
     Derived *raw = nullptr;
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 #endif
 
     //assert

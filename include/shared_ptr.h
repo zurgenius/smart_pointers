@@ -64,8 +64,8 @@ template <class T> class SharedPtr : public SharedPtrOwner {
 
     // Операции владения
     SharedPtr &operator=(SharedPtr other);
-    void reset();
-    template <class U, class = Compatible<U>> void reset(U *value);
+    void delete_ownership();
+    template <class U, class = Compatible<U>> void replace_resource(U *value);
     void swap(SharedPtr &other);
 };
 
@@ -93,8 +93,8 @@ template <class T> class SharedPtr<T[]> : public SharedPtrOwner {
 
     // Операции владения
     SharedPtr &operator=(SharedPtr other);
-    void reset();
-    template <class U, class = Compatible<U>> void reset(U *value);
+    void delete_ownership();
+    template <class U, class = Compatible<U>> void replace_resource(U *value);
     void swap(SharedPtr &other);
 };
 

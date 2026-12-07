@@ -18,9 +18,10 @@ bool can_assign(int) {
 
 template <class To, class From> bool can_assign(...) { return false; }
 
-template <class To, class From, std::size_t = sizeof((argument<To &>().reset(argument<From>()), 0))>
-bool can_reset(int) {
+template <class To, class From,
+          std::size_t = sizeof((argument<To &>().replace_resource(argument<From>()), 0))>
+bool can_replace_resource(int) {
     return true;
 }
 
-template <class To, class From> bool can_reset(...) { return false; }
+template <class To, class From> bool can_replace_resource(...) { return false; }

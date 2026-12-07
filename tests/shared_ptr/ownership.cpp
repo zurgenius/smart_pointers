@@ -4,76 +4,76 @@
 #include <gtest/gtest.h>
 #include <memory>
 
-TEST(SharedPtrOwnership, ResetAcceptsEmptyPointer) {
+TEST(SharedPtrOwnership, DeleteOwnershipAcceptsEmptyPointer) {
     //prepare
     SharedPtr<int> pointer;
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrOwnership, ResetDestroysOwnedObject) {
+TEST(SharedPtrOwnership, DeleteOwnershipByLastOwnerDestroysObject) {
     //prepare
     SharedPtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
     std::weak_ptr<int> observed = *pointer;
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_TRUE(observed.expired());
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrOwnership, ResetTypedNullClearsAddress) {
+TEST(SharedPtrOwnership, ReplaceResourceWithTypedNullClearsAddress) {
     //prepare
     SharedPtr<int> pointer(new int(42));
     int *raw = nullptr;
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrOwnership, ResetWithNewAddressAcceptsEmptyPointer) {
+TEST(SharedPtrOwnership, ReplaceResourceAcceptsEmptyPointer) {
     //prepare
     SharedPtr<int> pointer;
     int *raw = new int(42);
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
 }
 
-TEST(SharedPtrOwnership, ResetWithNewAddressDestroysPreviousObject) {
+TEST(SharedPtrOwnership, ReplaceResourceDestroysPreviousObject) {
     //prepare
     SharedPtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(7)));
     std::weak_ptr<int> old = *pointer;
     std::shared_ptr<int> *replacement = new std::shared_ptr<int>(std::make_shared<int>(42));
 
     //act
-    pointer.reset(replacement);
+    pointer.replace_resource(replacement);
 
     //assert
     EXPECT_TRUE(old.expired());
     EXPECT_EQ(pointer.get(), replacement);
 }
 
-TEST(SharedPtrOwnership, ResetCurrentAddressKeepsObject) {
+TEST(SharedPtrOwnership, ReplaceResourceWithCurrentAddressKeepsObject) {
     //prepare
     SharedPtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
     std::shared_ptr<int> *raw = pointer.get();
     std::weak_ptr<int> observed = *raw;
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_FALSE(observed.expired());
@@ -145,27 +145,27 @@ TEST(SharedPtrOwnership, DestructorAcceptsEmptyPointer) {
     SUCCEED();
 }
 
-TEST(SharedPtrOwnership, ResetOfOneOwnerKeepsObjectAlive) {
+TEST(SharedPtrOwnership, DeleteOwnershipOfOneOwnerKeepsObjectAlive) {
     //prepare
     SharedPtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
     const SharedPtr<std::shared_ptr<int>> other(pointer);
     std::weak_ptr<int> observed = *other;
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_FALSE(observed.expired());
 }
 
-TEST(SharedPtrOwnership, ResetOfExternalOwnerKeepsSequenceElementAlive) {
+TEST(SharedPtrOwnership, DeleteOwnershipOfExternalOwnerKeepsSequenceElementAlive) {
     //prepare
     SharedPtr<Sequence<SharedPtr<int>>> sequence(new MutableArraySequence<SharedPtr<int>>());
     SharedPtr<int> owner(new int(42));
     sequence->append(owner);
 
     //act
-    owner.reset();
+    owner.delete_ownership();
 
     //assert
     EXPECT_EQ(*sequence->get(0), 42);
@@ -196,7 +196,7 @@ TEST(SharedPtrOwnership, LastBaseOwnerDestroysDerivedObject) {
     SharedPtr<Base> pointer(raw);
 
     //act
-    pointer.reset();
+    pointer.delete_ownership();
 
     //assert
     EXPECT_TRUE(observed.expired());

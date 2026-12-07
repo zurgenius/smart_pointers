@@ -46,7 +46,7 @@ TEST(SharedPtrAllocation, ConstructorFailureDeletesObject) {
     EXPECT_TRUE(observed.expired());
 }
 
-TEST(SharedPtrAllocation, ResetFailurePreservesOldOwnership) {
+TEST(SharedPtrAllocation, ReplaceResourceFailurePreservesOldOwnership) {
     //prepare
     SharedPtr<int> owner(new int(7));
     int *old = owner.get();
@@ -57,7 +57,7 @@ TEST(SharedPtrAllocation, ResetFailurePreservesOldOwnership) {
 
     //act
     try {
-        owner.reset(replacement);
+        owner.replace_resource(replacement);
     } catch (int error) {
         failed = error == allocation_failure;
     }
@@ -68,7 +68,7 @@ TEST(SharedPtrAllocation, ResetFailurePreservesOldOwnership) {
     EXPECT_EQ(owner.get(), old);
 }
 
-TEST(SharedPtrAllocation, ResetFailureDeletesReplacement) {
+TEST(SharedPtrAllocation, ReplaceResourceFailureDeletesReplacement) {
     //prepare
     SharedPtr<std::shared_ptr<int>> owner(new std::shared_ptr<int>(std::make_shared<int>(7)));
     std::shared_ptr<int> *replacement = new std::shared_ptr<int>(std::make_shared<int>(42));
@@ -79,7 +79,7 @@ TEST(SharedPtrAllocation, ResetFailureDeletesReplacement) {
 
     //act
     try {
-        owner.reset(replacement);
+        owner.replace_resource(replacement);
     } catch (int error) {
         failed = error == allocation_failure;
     }
@@ -90,7 +90,7 @@ TEST(SharedPtrAllocation, ResetFailureDeletesReplacement) {
     EXPECT_TRUE(observed.expired());
 }
 
-TEST(SharedPtrAllocation, ArrayResetFailurePreservesOldArray) {
+TEST(SharedPtrAllocation, ReplaceArrayFailurePreservesOldArray) {
     //prepare
     SharedPtr<int[]> owner(new int[1]{7});
     int *old = owner.get();
@@ -101,7 +101,7 @@ TEST(SharedPtrAllocation, ArrayResetFailurePreservesOldArray) {
 
     //act
     try {
-        owner.reset(replacement);
+        owner.replace_resource(replacement);
     } catch (int error) {
         failed = error == allocation_failure;
     }
@@ -112,7 +112,7 @@ TEST(SharedPtrAllocation, ArrayResetFailurePreservesOldArray) {
     EXPECT_EQ(owner.get(), old);
 }
 
-TEST(SharedPtrAllocation, ArrayResetFailureDeletesReplacement) {
+TEST(SharedPtrAllocation, ReplaceArrayFailureDeletesReplacement) {
     //prepare
     SharedPtr<std::shared_ptr<int>[]> owner(new std::shared_ptr<int>[1]{});
     std::shared_ptr<int> *replacement =
@@ -125,7 +125,7 @@ TEST(SharedPtrAllocation, ArrayResetFailureDeletesReplacement) {
 
     //act
     try {
-        owner.reset(replacement);
+        owner.replace_resource(replacement);
     } catch (int error) {
         failed = error == allocation_failure;
     }

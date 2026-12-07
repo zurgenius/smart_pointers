@@ -3,76 +3,76 @@
 #include <gtest/gtest.h>
 #include <memory>
 
-TEST(UniquePtrOwnership, ResetAcceptsEmptyPointer) {
+TEST(UniquePtrOwnership, DestroyResourceAcceptsEmptyPointer) {
     //prepare
     UniquePtr<int> pointer;
 
     //act
-    pointer.reset();
+    pointer.destroy_resource();
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrOwnership, ResetDestroysOwnedObject) {
+TEST(UniquePtrOwnership, DestroyResourceDestroysOwnedObject) {
     //prepare
     UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
     std::weak_ptr<int> observed = *pointer;
 
     //act
-    pointer.reset();
+    pointer.destroy_resource();
 
     //assert
     EXPECT_TRUE(observed.expired());
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrOwnership, ResetTypedNullClearsAddress) {
+TEST(UniquePtrOwnership, ReplaceResourceWithTypedNullClearsAddress) {
     //prepare
     UniquePtr<int> pointer(new int(42));
     int *raw = nullptr;
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrOwnership, ResetWithNewAddressAcceptsEmptyPointer) {
+TEST(UniquePtrOwnership, ReplaceResourceAcceptsEmptyPointer) {
     //prepare
     UniquePtr<int> pointer;
     int *raw = new int(42);
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
 }
 
-TEST(UniquePtrOwnership, ResetWithNewAddressDestroysPreviousObject) {
+TEST(UniquePtrOwnership, ReplaceResourceDestroysPreviousObject) {
     //prepare
     UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(7)));
     std::weak_ptr<int> old = *pointer;
     std::shared_ptr<int> *replacement = new std::shared_ptr<int>(std::make_shared<int>(42));
 
     //act
-    pointer.reset(replacement);
+    pointer.replace_resource(replacement);
 
     //assert
     EXPECT_TRUE(old.expired());
     EXPECT_EQ(pointer.get(), replacement);
 }
 
-TEST(UniquePtrOwnership, ResetCurrentAddressKeepsObject) {
+TEST(UniquePtrOwnership, ReplaceResourceWithCurrentAddressKeepsObject) {
     //prepare
     UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
     std::shared_ptr<int> *raw = pointer.get();
     std::weak_ptr<int> observed = *raw;
 
     //act
-    pointer.reset(raw);
+    pointer.replace_resource(raw);
 
     //assert
     EXPECT_FALSE(observed.expired());
@@ -171,7 +171,7 @@ TEST(UniquePtrOwnership, ReleaseTransfersCleanupToCaller) {
     delete result;
 }
 
-TEST(UniquePtrOwnership, ResetThroughBaseCallsDerivedDestructor) {
+TEST(UniquePtrOwnership, DestroyResourceThroughBaseCallsDerivedDestructor) {
     //prepare
     struct Base {
         virtual ~Base() = default;
@@ -184,7 +184,7 @@ TEST(UniquePtrOwnership, ResetThroughBaseCallsDerivedDestructor) {
     UniquePtr<Base> pointer(raw);
 
     //act
-    pointer.reset();
+    pointer.destroy_resource();
 
     //assert
     EXPECT_TRUE(observed.expired());
