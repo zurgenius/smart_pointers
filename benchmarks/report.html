@@ -30,26 +30,66 @@
 <div class="table-wrap">
 <table>
     <thead>
-        <tr><th>Модель</th><th>Медиана</th><th>Минимум</th><th>Максимум</th><th>Медиана на графике</th></tr>
+        <tr><th>Реализация</th><th>Медиана</th><th>Минимум</th><th>Максимум</th><th>Медиана на графике</th></tr>
     </thead>
     <tbody>
 <!-- RESULTS -->
     </tbody>
 </table>
 </div>
-<p><code>raw_borrowed</code> копирует адрес без владения.
-<code>copy_fanout_destroy</code> включает 10 копий, а <code>base_move_roundtrip</code> — две передачи.
+<p>Копирование сырого адреса выполняется без передачи владения.
+В замере с десятью копиями учитывается их уничтожение, а перемещение туда и обратно включает две передачи.
 Значение 0 означает, что таймер не различил длительность операции.</p>
 <script>
+    const operationNames = {
+        barrier_loop: "Контрольный цикл",
+        create_destroy: "Создание и уничтожение",
+        batch_create: "Пакетное создание",
+        batch_destroy: "Пакетное уничтожение",
+        copy_construct: "Создание копии",
+        copy_assign_empty: "Копирование в пустой указатель",
+        copy_assign_replace: "Копирование с заменой ресурса",
+        copy_fanout_destroy: "Создание и уничтожение десяти копий",
+        move_construct: "Создание перемещением",
+        move_assign_empty: "Перемещение в пустой указатель",
+        move_assign_replace: "Перемещение с заменой ресурса",
+        reset_empty: "Сброс указателя",
+        release: "Передача сырого адреса",
+        get: "Получение адреса",
+        dereference: "Разыменование",
+        arrow: "Доступ через стрелку",
+        bool: "Проверка на пустоту",
+        swap: "Обмен указателями",
+        empty_construct_destroy: "Создание и уничтожение пустого указателя",
+        reset_new: "Замена ресурса",
+        reset_current_guard: "Сброс на текущий адрес",
+        upcast_copy_destroy: "Копирование к базовому типу и уничтожение",
+        base_move_roundtrip: "Перемещение базового указателя туда и обратно",
+        upcast_move_construct: "Создание перемещением к базовому типу"
+    };
+    const modelNames = {
+        control: "Контрольный замер",
+        raw: "Сырой указатель",
+        raw_borrowed: "Копия сырого адреса",
+        smrt_ptr: "Наш SharedPtr",
+        std_shared: "Стандартный shared_ptr",
+        std_make_shared: "Создание через std::make_shared",
+        unique_ptr: "Наш UniquePtr",
+        std_unique: "Стандартный unique_ptr"
+    };
     const rows = [...document.querySelectorAll("tbody tr")];
     const operation = document.querySelector("#operation");
     const count = document.querySelector("#count");
 
     for (const name of new Set(rows.map(row => row.dataset.operation))) {
-        operation.add(new Option(name));
+        operation.add(new Option(operationNames[name] ?? name, name));
     }
     for (const size of new Set(rows.map(row => row.dataset.count))) {
         count.add(new Option(Number(size).toLocaleString("ru-RU"), size));
+    }
+    for (const row of rows) {
+        const model = row.cells[0];
+        model.textContent = modelNames[model.textContent] ?? model.textContent;
     }
 
     function update() {
