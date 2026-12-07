@@ -3,18 +3,15 @@
 #include "dynamic_array.h"
 
 #include <algorithm>
-#include <array>
 #include <chrono>
-#include <cstdint>
-#include <optional>
-#include <type_traits>
+#include <new>
 #include <utility>
 
-inline constexpr int repeats = 7;
-inline constexpr int copies_per_object = 10;
+constexpr int repeats = 7;
+constexpr int copies_per_object = 10;
 
 struct Object {
-    std::uint64_t value = 42;
+    unsigned long long value = 42;
 };
 
 struct Base {
@@ -39,7 +36,7 @@ struct Measurement {
 class Timer {
     using Clock = std::chrono::steady_clock;
     Clock::time_point started;
-    std::array<double, repeats> samples{};
+    double samples[repeats]{};
 
   public:
     void start() { started = Clock::now(); }
@@ -47,22 +44,25 @@ class Timer {
     void stop(int run) {
         const Clock::time_point ended = Clock::now();
         if (run > 0) {
-            samples[run - 1] = std::chrono::duration<double, std::nano>(ended - started).count();
+            samples[run - 1] =
+                std::chrono::duration<double, std::milli>(ended - started).count() * 1000000;
         }
     }
 
     Timing result(int count) {
-        std::sort(samples.begin(), samples.end());
-        return {samples[repeats / 2] / count, samples.front() / count, samples.back() / count};
+        std::sort(samples, samples + repeats);
+        return {samples[repeats / 2] / count, samples[0] / count, samples[repeats - 1] / count};
     }
 };
 
-// Keeps measured values visible to GCC and Clang in optimized builds.
-template <class T> void keep(const T &value) { asm volatile("" : : "g"(&value) : "memory"); }
+// Передаёт адрес в другую единицу трансляции, чтобы компилятор сохранял замеряемый код.
+void keep_address(const void *address, const void *value = nullptr);
+
+template <class T> void keep(const T &value) { keep_address(&value); }
 
 template <class P, class T> P make_pointer() { return P(new T); }
 
-inline Object *address(Object *pointer) { return pointer; }
+Object *address(Object *pointer);
 
 template <class P> Object *address(const P &pointer) { return pointer.get(); }
 
@@ -70,8 +70,11 @@ template <class T> T *move_from(T *&pointer) { return std::exchange(pointer, nul
 
 template <class P> P &&move_from(P &pointer) { return std::move(pointer); }
 
+template <class P> constexpr bool raw_pointer = false;
+template <class T> constexpr bool raw_pointer<T *> = true;
+
 template <class P> void reset(P &pointer) {
-    if constexpr (std::is_pointer_v<P>) {
+    if constexpr (raw_pointer<P>) {
         delete std::exchange(pointer, nullptr);
     } else {
         pointer.reset();
@@ -79,7 +82,7 @@ template <class P> void reset(P &pointer) {
 }
 
 template <class P> void replace(P &pointer, Object *object) {
-    if constexpr (std::is_pointer_v<P>) {
+    if constexpr (raw_pointer<P>) {
         delete std::exchange(pointer, object);
     } else {
         pointer.reset(object);
@@ -87,21 +90,21 @@ template <class P> void replace(P &pointer, Object *object) {
 }
 
 template <class P> void copy_into(P &target, const P &source) {
-    if constexpr (std::is_pointer_v<P>) {
+    if constexpr (raw_pointer<P>) {
         reset(target);
     }
     target = source;
 }
 
 template <class P> void move_into(P &target, P &source) {
-    if constexpr (std::is_pointer_v<P>) {
+    if constexpr (raw_pointer<P>) {
         reset(target);
     }
     target = move_from(source);
 }
 
 template <class P> Object *release_address(P &pointer) {
-    if constexpr (std::is_pointer_v<P>) {
+    if constexpr (raw_pointer<P>) {
         return move_from(pointer);
     } else {
         return pointer.release();
@@ -109,8 +112,8 @@ template <class P> Object *release_address(P &pointer) {
 }
 
 template <class P> void swap_pointers(P &first, P &second) {
-    if constexpr (std::is_pointer_v<P>) {
-        std::swap(first, second);
+    if constexpr (raw_pointer<P>) {
+        first = std::exchange(second, first);
     } else {
         first.swap(second);
     }
@@ -120,18 +123,20 @@ template <class P> void swap_pointers(P &first, P &second) {
 // Добавляет указатели, даёт доступ по индексу и очищает пакет.
 // clear(false) очищает заимствованные сырые указатели без удаления объектов.
 template <class P> class Batch {
-    DynamicArray<std::optional<P>> slots;
+    DynamicArray<unsigned char> storage;
+    DynamicArray<P *> slots;
     int size = 0;
 
   public:
-    explicit Batch(int capacity) : slots(capacity) {}
+    explicit Batch(int capacity) : storage(capacity * sizeof(P)), slots(capacity) {}
     Batch(const Batch &) = delete;
     Batch &operator=(const Batch &) = delete;
 
     template <class U> P &append(U &&value) {
-        P &pointer = slots.get(size).emplace(std::forward<U>(value));
-        ++size;
-        return pointer;
+        unsigned char *address = &storage.get(size * sizeof(P));
+        P *pointer = new (address) P(static_cast<U &&>(value));
+        slots.set(size++, pointer);
+        return *pointer;
     }
 
     P &operator[](int index) { return *slots.get(index); }
@@ -150,13 +155,13 @@ template <class P> class Batch {
 
     void clear(bool owns_objects = true) {
         while (size != 0) {
-            std::optional<P> &slot = slots.get(--size);
-            if constexpr (std::is_pointer_v<P>) {
+            P *slot = slots.get(--size);
+            if constexpr (raw_pointer<P>) {
                 if (owns_objects) {
                     reset(*slot);
                 }
             }
-            slot.reset();
+            slot->~P();
         }
     }
 

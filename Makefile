@@ -30,7 +30,7 @@ benchmarks:
 	@printf '%s\n' "$(CURDIR)/results/report.html"
 
 format:
-	clang-format -i include/*.h src/*.cpp tests/*.cpp benchmarks/*.h benchmarks/*.cpp
+	clang-format -i include/*.h src/*.cpp tests/*.h tests/*/*.cpp benchmarks/*.h benchmarks/*.cpp
 
 clean:
 	rm -rf $(BUILD_DIR)

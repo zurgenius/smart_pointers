@@ -1,30 +1,31 @@
 #include "array_sequence.h"
-#include "smrt_ptr.h"
+#include "shared_ptr.h"
 #include "unique_ptr.h"
 
 #include <iostream>
 #include <utility>
 
 int main() {
-    SmrtPtr<int> value(new int(42));
+    SharedPtr<int> value(new int(42));
     std::cout << "Начальное значение: " << *value << '\n';
 
     {
-        SmrtPtr<int> copy = value;
-        SmrtPtr<int> moved(std::move(copy));
+        SharedPtr<int> copy = value;
+        SharedPtr<int> moved(std::move(copy));
         *moved = 99;
 
-        std::cout << "Источник перемещения пуст: " << std::boolalpha << !copy << '\n';
+        std::cout << "Источник перемещения пуст: " << (!copy ? "true" : "false") << '\n';
         std::cout << "Общее значение: " << *value << '\n';
     }
 
     std::cout << "Значение после выхода из блока: " << *value << '\n';
 
-    SmrtPtr<MutableArraySequence<SmrtPtr<int>>> array(new MutableArraySequence<SmrtPtr<int>>());
-    SmrtPtr<Sequence<SmrtPtr<int>>> sequence = array;
+    SharedPtr<MutableArraySequence<SharedPtr<int>>> array(
+        new MutableArraySequence<SharedPtr<int>>());
+    SharedPtr<Sequence<SharedPtr<int>>> sequence = array;
     array.reset();
     sequence->append(value);
-    sequence->append(SmrtPtr<int>(new int(7)));
+    sequence->append(SharedPtr<int>(new int(7)));
     value.reset();
 
     std::cout << "Значения остаются у Sequence:";
@@ -36,7 +37,7 @@ int main() {
     UniquePtr<int> number(new int(3));
     UniquePtr<int> transferred(std::move(number));
     std::cout << "Значение передано единственному владельцу: " << *transferred << '\n';
-    std::cout << "Источник пуст: " << !number << '\n';
+    std::cout << "Источник пуст: " << (!number ? "true" : "false") << '\n';
 
     return 0;
 }

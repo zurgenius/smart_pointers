@@ -1,8 +1,11 @@
 #include "helpers.h"
-#include "smrt_ptr.h"
+#include "shared_ptr.h"
 #include "unique_ptr.h"
 
 #include <memory>
+#include <type_traits>
+
+Object *address(Object *pointer) { return pointer; }
 
 Timing barrier_loop(int count) {
     Timer time;
@@ -214,13 +217,10 @@ template <class P> Timing get(int count, P (*make)()) {
     P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
-        std::uintptr_t sum = 0;
         time.start();
         for (int i = 0; i < count; ++i) {
-            keep(pointer);
-            sum += reinterpret_cast<std::uintptr_t>(address(pointer));
+            keep_address(&pointer, address(pointer));
         }
-        keep(sum);
         time.stop(run);
     }
     reset(pointer);
@@ -231,7 +231,7 @@ template <class P> Timing dereference(int count, P (*make)()) {
     P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
-        std::uint64_t sum = 0;
+        unsigned long long sum = 0;
         time.start();
         for (int i = 0; i < count; ++i) {
             keep(pointer);
@@ -248,7 +248,7 @@ template <class P> Timing arrow(int count, P (*make)()) {
     P pointer = make();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
-        std::uint64_t sum = 0;
+        unsigned long long sum = 0;
         time.start();
         for (int i = 0; i < count; ++i) {
             keep(pointer);
@@ -389,15 +389,16 @@ template <class D, class B> Timing upcast_move_construct(int count) {
     return time.result(count);
 }
 
-template <class P, class D, class B> void run_model(BenchmarkRun &bench, const char *model) {
+template <class P, class D, class B, bool copyable = true>
+void run_model(BenchmarkRun &bench, const char *model) {
     int count = bench.count;
     P (*make)() = make_pointer<P, Object>;
-    const char *copy_model = std::is_pointer_v<P> ? "raw_borrowed" : model;
+    const char *copy_model = raw_pointer<P> ? "raw_borrowed" : model;
 
     bench.add("create_destroy", model, create_destroy<P>(count, make));
     bench.add("batch_create", model, batch_create<P>(count, make));
     bench.add("batch_destroy", model, batch_destroy<P>(count, make));
-    if constexpr (std::is_copy_constructible_v<P>) {
+    if constexpr (copyable) {
         bench.add("copy_construct", copy_model, copy_construct<P>(count, make));
         bench.add("copy_assign_empty", copy_model, copy_assign_empty<P>(count, make));
         bench.add("copy_assign_replace", copy_model, copy_assign_replace<P>(count, make));
@@ -407,7 +408,7 @@ template <class P, class D, class B> void run_model(BenchmarkRun &bench, const c
     bench.add("move_assign_empty", model, move_assign_empty<P>(count, make));
     bench.add("move_assign_replace", model, move_assign_replace<P>(count, make));
     bench.add("reset_empty", model, reset_empty<P>(count, make));
-    if constexpr (std::is_pointer_v<P> || !std::is_copy_constructible_v<P>) {
+    if constexpr (raw_pointer<P> || !copyable) {
         bench.add("release", model, release<P>(count, make));
     }
     bench.add("get", model, get<P>(count, make));
@@ -417,10 +418,10 @@ template <class P, class D, class B> void run_model(BenchmarkRun &bench, const c
     bench.add("swap", model, swap<P>(count, make));
     bench.add("empty_construct_destroy", model, empty_construct_destroy<P>(count));
     bench.add("reset_new", model, reset_new<P>(count, make));
-    if constexpr (std::is_same_v<P, SmrtPtr<Object>> || std::is_same_v<P, UniquePtr<Object>>) {
+    if constexpr (std::is_same_v<P, SharedPtr<Object>> || std::is_same_v<P, UniquePtr<Object>>) {
         bench.add("reset_current_guard", model, reset_current_guard<P>(count, make));
     }
-    if constexpr (std::is_copy_constructible_v<D>) {
+    if constexpr (copyable) {
         bench.add("upcast_copy_destroy", copy_model, upcast_copy_destroy<D, B>(count));
     }
     bench.add("base_move_roundtrip", model, base_move_roundtrip<D, B>(count));
@@ -436,7 +437,7 @@ DynamicArray<Measurement> run_benchmarks() {
         bench.add("barrier_loop", "control", barrier_loop(count));
 
         run_model<Object *, Derived *, Base *>(bench, "raw");
-        run_model<SmrtPtr<Object>, SmrtPtr<Derived>, SmrtPtr<Base>>(bench, "smrt_ptr");
+        run_model<SharedPtr<Object>, SharedPtr<Derived>, SharedPtr<Base>>(bench, "smrt_ptr");
         run_model<std::shared_ptr<Object>, std::shared_ptr<Derived>, std::shared_ptr<Base>>(
             bench, "std_shared");
         bench.add("create_destroy", "std_make_shared",
@@ -445,8 +446,9 @@ DynamicArray<Measurement> run_benchmarks() {
                   batch_create<std::shared_ptr<Object>>(count, make_shared_pointer));
         bench.add("batch_destroy", "std_make_shared",
                   batch_destroy<std::shared_ptr<Object>>(count, make_shared_pointer));
-        run_model<UniquePtr<Object>, UniquePtr<Derived>, UniquePtr<Base>>(bench, "unique_ptr");
-        run_model<std::unique_ptr<Object>, std::unique_ptr<Derived>, std::unique_ptr<Base>>(
+        run_model<UniquePtr<Object>, UniquePtr<Derived>, UniquePtr<Base>, false>(bench,
+                                                                                 "unique_ptr");
+        run_model<std::unique_ptr<Object>, std::unique_ptr<Derived>, std::unique_ptr<Base>, false>(
             bench, "std_unique");
     }
     return results;

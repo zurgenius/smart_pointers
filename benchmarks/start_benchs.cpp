@@ -9,6 +9,8 @@
 #include <string>
 #include <string_view>
 
+void keep_address(const void *, const void *) {}
+
 int main() {
     try {
         std::ifstream input("benchmarks/report.html");
