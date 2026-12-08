@@ -49,7 +49,7 @@ template <class T> class SharedPtr : public SharedPtrOwner {
   public:
     // Конструкторы и деструктор
     SharedPtr() = default;
-    template <class U, class = Compatible<U>> explicit SharedPtr(U *value);
+    template <class U, class = Compatible<U>> SharedPtr(U *value);
     SharedPtr(const SharedPtr &other);
     SharedPtr(SharedPtr &&other);
     template <class U, class = Compatible<U>> SharedPtr(const SharedPtr<U> &other);
@@ -60,7 +60,7 @@ template <class T> class SharedPtr : public SharedPtrOwner {
     T *get() const;
     T &operator*() const;
     T *operator->() const;
-    explicit operator bool() const;
+    operator bool() const;
 
     // Операции владения
     SharedPtr &operator=(SharedPtr other);
@@ -79,7 +79,7 @@ template <class T> class SharedPtr<T[]> : public SharedPtrOwner {
   public:
     // Конструкторы и деструктор
     SharedPtr() = default;
-    template <class U, class = Compatible<U>> explicit SharedPtr(U *value);
+    template <class U, class = Compatible<U>> SharedPtr(U *value);
     SharedPtr(const SharedPtr &other);
     SharedPtr(SharedPtr &&other);
     template <class U, class = Compatible<U>> SharedPtr(const SharedPtr<U[]> &other);
@@ -89,7 +89,7 @@ template <class T> class SharedPtr<T[]> : public SharedPtrOwner {
     // Доступ
     T *get() const;
     T &operator[](std::size_t index) const;
-    explicit operator bool() const;
+    operator bool() const;
 
     // Операции владения
     SharedPtr &operator=(SharedPtr other);

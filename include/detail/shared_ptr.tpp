@@ -2,7 +2,7 @@ template <class T> struct SharedPtrObjectBlock : SharedPtrControlBlock {
     T *object;
 
     // Запоминает объект вместе с исходным типом.
-    explicit SharedPtrObjectBlock(T *value) : object(value) {}
+    SharedPtrObjectBlock(T *value) : object(value) {}
 
     ~SharedPtrObjectBlock() override { destroy_resource(); }
 
@@ -15,7 +15,7 @@ template <class T> struct SharedPtrArrayBlock : SharedPtrControlBlock {
     T *array;
 
     // Запоминает адрес первого элемента управляемого массива.
-    explicit SharedPtrArrayBlock(T *value) : array(value) {}
+    SharedPtrArrayBlock(T *value) : array(value) {}
 
     ~SharedPtrArrayBlock() override { destroy_resource(); }
 

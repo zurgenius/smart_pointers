@@ -126,7 +126,7 @@ template <class P> class Batch {
     int size = 0;
 
   public:
-    explicit Batch(int capacity) : storage(capacity * sizeof(P)), slots(capacity) {}
+    Batch(int capacity) : storage(capacity * sizeof(P)), slots(capacity) {}
     Batch(const Batch &) = delete;
     Batch &operator=(const Batch &) = delete;
 

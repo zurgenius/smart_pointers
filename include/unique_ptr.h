@@ -11,17 +11,15 @@ template <class T> class UniquePtr {
     template <class U> using Compatible = std::enable_if_t<std::is_convertible_v<U *, T *>>;
 
     // Запрещает владеть наследником через базу с невиртуальным деструктором.
-    template <class U,
-              std::enable_if_t<std::is_same_v<const volatile U, const volatile T>, int> = 0>
+    template <class U, std::enable_if_t<std::is_same_v<const U, const T>, int> = 0>
     void check_deletion();
-    template <class U,
-              std::enable_if_t<!std::is_same_v<const volatile U, const volatile T>, int> = 0>
+    template <class U, std::enable_if_t<!std::is_same_v<const U, const T>, int> = 0>
     void check_deletion();
 
   public:
     // Конструкторы и деструктор
     UniquePtr() = default;
-    template <class U, class = Compatible<U>> explicit UniquePtr(U *value);
+    template <class U, class = Compatible<U>> UniquePtr(U *value);
     UniquePtr(const UniquePtr &) = delete;
     UniquePtr(UniquePtr &&other);
     template <class U, class = Compatible<U>> UniquePtr(UniquePtr<U> &&other);
@@ -31,7 +29,7 @@ template <class T> class UniquePtr {
     T *get() const;
     T &operator*() const;
     T *operator->() const;
-    explicit operator bool() const;
+    operator bool() const;
 
     // Операции владения
     UniquePtr &operator=(UniquePtr other);
@@ -52,7 +50,7 @@ template <class T> class UniquePtr<T[]> {
   public:
     // Конструкторы и деструктор
     UniquePtr() = default;
-    template <class U, class = Compatible<U>> explicit UniquePtr(U *value);
+    template <class U, class = Compatible<U>> UniquePtr(U *value);
     UniquePtr(const UniquePtr &) = delete;
     UniquePtr(UniquePtr &&other);
     template <class U, class = Compatible<U>> UniquePtr(UniquePtr<U[]> &&other);
@@ -61,7 +59,7 @@ template <class T> class UniquePtr<T[]> {
     // Доступ
     T *get() const;
     T &operator[](std::size_t index) const;
-    explicit operator bool() const;
+    operator bool() const;
 
     // Операции владения
     UniquePtr &operator=(UniquePtr other);

@@ -63,11 +63,11 @@ template <class T> T *UniquePtr<T>::release() {
 // Приватные хелперы
 
 template <class T>
-template <class U, std::enable_if_t<std::is_same_v<const volatile U, const volatile T>, int>>
+template <class U, std::enable_if_t<std::is_same_v<const U, const T>, int>>
 void UniquePtr<T>::check_deletion() {}
 
 template <class T>
-template <class U, std::enable_if_t<!std::is_same_v<const volatile U, const volatile T>, int>>
+template <class U, std::enable_if_t<!std::is_same_v<const U, const T>, int>>
 void UniquePtr<T>::check_deletion() {
     // при несовпадении типов проверяем что базового T виртуальный деструктор
     struct Check : T {
