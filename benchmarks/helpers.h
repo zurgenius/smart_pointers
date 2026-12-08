@@ -79,14 +79,14 @@ template <class T> void clear_pointer(std::shared_ptr<T> &pointer) { pointer.res
 template <class T, class D> void clear_pointer(std::unique_ptr<T, D> &pointer) { pointer.reset(); }
 template <class T> void clear_pointer(T *&pointer) { delete std::exchange(pointer, nullptr); }
 
-template <class P> void replace(P &pointer, Object *object) { pointer.replace_resource(object); }
-template <class T> void replace(std::shared_ptr<T> &pointer, Object *object) {
-    pointer.reset(object);
+template <class P> void replace(P &pointer, P value) { pointer.replace_resource(std::move(value)); }
+template <class T> void replace(std::shared_ptr<T> &pointer, std::shared_ptr<T> value) {
+    pointer = std::move(value);
 }
-template <class T> void replace(std::unique_ptr<T> &pointer, Object *object) {
-    pointer.reset(object);
+template <class T> void replace(std::unique_ptr<T> &pointer, std::unique_ptr<T> value) {
+    pointer = std::move(value);
 }
-template <class T> void replace(T *&pointer, Object *object) {
+template <class T> void replace(T *&pointer, T *object) {
     delete std::exchange(pointer, object);
 }
 

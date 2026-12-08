@@ -6,6 +6,22 @@
 
 Object *address(Object *pointer) { return pointer; }
 
+template <> SharedPtr<Object> make_pointer<SharedPtr<Object>, Object>() {
+    return ::make_shared<Object>();
+}
+
+template <> SharedPtr<Derived> make_pointer<SharedPtr<Derived>, Derived>() {
+    return ::make_shared<Derived>();
+}
+
+template <> UniquePtr<Object> make_pointer<UniquePtr<Object>, Object>() {
+    return ::make_unique<Object>();
+}
+
+template <> UniquePtr<Derived> make_pointer<UniquePtr<Derived>, Derived>() {
+    return ::make_unique<Derived>();
+}
+
 Timing barrier_loop(int count) {
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
@@ -316,7 +332,7 @@ template <class P> Timing replace_resource(int count, P (*make)()) {
         P &pointer = owner[0];
         time.start();
         for (int i = 0; i < count; ++i) {
-            replace(pointer, new Object);
+            replace(pointer, make());
             keep(pointer);
         }
         time.stop(run);
@@ -332,7 +348,7 @@ template <class P> Timing replace_current_resource(int count, P (*make)()) {
         time.start();
         for (int i = 0; i < count; ++i) {
             keep(pointer);
-            pointer.replace_resource(pointer.get());
+            pointer.replace_resource(move_from(pointer));
         }
         time.stop(run);
     }
@@ -340,7 +356,7 @@ template <class P> Timing replace_current_resource(int count, P (*make)()) {
 }
 
 template <class D, class B> Timing upcast_copy_destroy(int count) {
-    D source(new Derived);
+    D source = make_pointer<D, Derived>();
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();
@@ -355,7 +371,7 @@ template <class D, class B> Timing upcast_copy_destroy(int count) {
 }
 
 template <class D, class B> Timing base_move_roundtrip(int count) {
-    B first{D(new Derived)}, second{};
+    B first{make_pointer<D, Derived>()}, second{};
     Timer time;
     for (int run = 0; run <= repeats; ++run) {
         time.start();

@@ -16,7 +16,8 @@ TEST(UniquePtrOwnership, DestroyResourceAcceptsEmptyPointer) {
 
 TEST(UniquePtrOwnership, DestroyResourceDestroysOwnedObject) {
     //prepare
-    UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
+    UniquePtr<std::shared_ptr<int>> pointer =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(42));
     std::weak_ptr<int> observed = *pointer;
 
     //act
@@ -27,13 +28,12 @@ TEST(UniquePtrOwnership, DestroyResourceDestroysOwnedObject) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrOwnership, ReplaceResourceWithTypedNullClearsAddress) {
+TEST(UniquePtrOwnership, ReplaceResourceWithEmptyOwnerClearsAddress) {
     //prepare
-    UniquePtr<int> pointer(new int(42));
-    int *raw = nullptr;
+    UniquePtr<int> pointer = ::make_unique<int>(42);
 
     //act
-    pointer.replace_resource(raw);
+    pointer.replace_resource({});
 
     //assert
     EXPECT_EQ(pointer.get(), nullptr);
@@ -42,10 +42,11 @@ TEST(UniquePtrOwnership, ReplaceResourceWithTypedNullClearsAddress) {
 TEST(UniquePtrOwnership, ReplaceResourceAcceptsEmptyPointer) {
     //prepare
     UniquePtr<int> pointer;
-    int *raw = new int(42);
+    UniquePtr<int> replacement = ::make_unique<int>(42);
+    int *raw = replacement.get();
 
     //act
-    pointer.replace_resource(raw);
+    pointer.replace_resource(std::move(replacement));
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
@@ -53,26 +54,30 @@ TEST(UniquePtrOwnership, ReplaceResourceAcceptsEmptyPointer) {
 
 TEST(UniquePtrOwnership, ReplaceResourceDestroysPreviousObject) {
     //prepare
-    UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(7)));
+    UniquePtr<std::shared_ptr<int>> pointer =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(7));
     std::weak_ptr<int> old = *pointer;
-    std::shared_ptr<int> *replacement = new std::shared_ptr<int>(std::make_shared<int>(42));
+    UniquePtr<std::shared_ptr<int>> incoming =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(42));
+    std::shared_ptr<int> *replacement = incoming.get();
 
     //act
-    pointer.replace_resource(replacement);
+    pointer.replace_resource(std::move(incoming));
 
     //assert
     EXPECT_TRUE(old.expired());
     EXPECT_EQ(pointer.get(), replacement);
 }
 
-TEST(UniquePtrOwnership, ReplaceResourceWithCurrentAddressKeepsObject) {
+TEST(UniquePtrOwnership, ReplaceResourceWithSelfKeepsObject) {
     //prepare
-    UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
+    UniquePtr<std::shared_ptr<int>> pointer =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(42));
     std::shared_ptr<int> *raw = pointer.get();
     std::weak_ptr<int> observed = *raw;
 
     //act
-    pointer.replace_resource(raw);
+    pointer.replace_resource(std::move(pointer));
 
     //assert
     EXPECT_FALSE(observed.expired());
@@ -81,7 +86,7 @@ TEST(UniquePtrOwnership, ReplaceResourceWithCurrentAddressKeepsObject) {
 
 TEST(UniquePtrOwnership, SwapWithEmptyMovesAddress) {
     //prepare
-    UniquePtr<int> first(new int(42));
+    UniquePtr<int> first = ::make_unique<int>(42);
     UniquePtr<int> second;
     int *raw = first.get();
 
@@ -95,8 +100,8 @@ TEST(UniquePtrOwnership, SwapWithEmptyMovesAddress) {
 
 TEST(UniquePtrOwnership, SwapExchangesTwoAddresses) {
     //prepare
-    UniquePtr<int> first(new int(7));
-    UniquePtr<int> second(new int(42));
+    UniquePtr<int> first = ::make_unique<int>(7);
+    UniquePtr<int> second = ::make_unique<int>(42);
     int *first_address = first.get();
     int *second_address = second.get();
 
@@ -110,7 +115,7 @@ TEST(UniquePtrOwnership, SwapExchangesTwoAddresses) {
 
 TEST(UniquePtrOwnership, SwapWithSelfPreservesAddress) {
     //prepare
-    UniquePtr<int> pointer(new int(42));
+    UniquePtr<int> pointer = ::make_unique<int>(42);
     int *raw = pointer.get();
 
     //act
@@ -122,8 +127,8 @@ TEST(UniquePtrOwnership, SwapWithSelfPreservesAddress) {
 
 TEST(UniquePtrOwnership, DestructorDestroysOwnedObject) {
     //prepare
-    UniquePtr<std::shared_ptr<int>> *pointer =
-        new UniquePtr<std::shared_ptr<int>>(new std::shared_ptr<int>(std::make_shared<int>(42)));
+    UniquePtr<std::shared_ptr<int>> *pointer = new UniquePtr<std::shared_ptr<int>>(
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(42)));
     std::weak_ptr<int> observed = **pointer;
 
     //act
@@ -157,7 +162,8 @@ TEST(UniquePtrOwnership, ReleaseReturnsNullForEmptyPointer) {
 
 TEST(UniquePtrOwnership, ReleaseTransfersCleanupToCaller) {
     //prepare
-    UniquePtr<std::shared_ptr<int>> pointer(new std::shared_ptr<int>(std::make_shared<int>(42)));
+    UniquePtr<std::shared_ptr<int>> pointer =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(42));
     std::shared_ptr<int> *raw = pointer.get();
     std::weak_ptr<int> observed = *raw;
 
@@ -179,9 +185,9 @@ TEST(UniquePtrOwnership, DestroyResourceThroughBaseCallsDerivedDestructor) {
     struct Derived : Base {
         std::shared_ptr<int> value = std::make_shared<int>(42);
     };
-    Derived *raw = new Derived();
-    std::weak_ptr<int> observed = raw->value;
-    UniquePtr<Base> pointer(raw);
+    UniquePtr<Derived> source = ::make_unique<Derived>();
+    std::weak_ptr<int> observed = source->value;
+    UniquePtr<Base> pointer(std::move(source));
 
     //act
     pointer.destroy_resource();

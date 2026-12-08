@@ -4,13 +4,11 @@
 
 // Конструкторы и деструктор
 
-template <class T> template <class U, class> UniquePtr<T>::UniquePtr(U *value) : pointer(value) {}
-
 template <class T> UniquePtr<T>::UniquePtr(UniquePtr &&other) : pointer(other.release()) {}
 
 template <class T>
 template <class U, class>
-UniquePtr<T>::UniquePtr(UniquePtr<U> &&other) : UniquePtr(other.release()) {}
+UniquePtr<T>::UniquePtr(UniquePtr<U> &&other) : pointer(other.release()) {}
 
 template <class T> UniquePtr<T>::~UniquePtr() { destroy_resource(); }
 
@@ -38,13 +36,22 @@ template <class T> void UniquePtr<T>::destroy_resource() {
     delete release();
 }
 
-template <class T>
-template <class U, class, std::size_t>
-void UniquePtr<T>::replace_resource(U *value) {
-    if (pointer != value) {
-        UniquePtr incoming(value);
-        swap(incoming);
-    }
+template <class T> void UniquePtr<T>::create_resource() {
+    T *replacement = new T{};
+    T *old = pointer;
+    pointer = replacement;
+    delete old;
+}
+
+template <class T> void UniquePtr<T>::create_resource(const T &value) {
+    T *replacement = new T(value);
+    T *old = pointer;
+    pointer = replacement;
+    delete old;
+}
+
+template <class T> void UniquePtr<T>::replace_resource(UniquePtr other) {
+    *this = std::move(other);
 }
 
 template <class T> void UniquePtr<T>::swap(UniquePtr &other) {
@@ -61,13 +68,11 @@ template <class T> T *UniquePtr<T>::release() {
 
 // Конструкторы и деструктор
 
-template <class T> template <class U, class> UniquePtr<T[]>::UniquePtr(U *value) : pointer(value) {}
-
 template <class T> UniquePtr<T[]>::UniquePtr(UniquePtr &&other) : pointer(other.release()) {}
 
 template <class T>
 template <class U, class>
-UniquePtr<T[]>::UniquePtr(UniquePtr<U[]> &&other) : UniquePtr(other.release()) {}
+UniquePtr<T[]>::UniquePtr(UniquePtr<U[]> &&other) : pointer(other.release()) {}
 
 template <class T> UniquePtr<T[]>::~UniquePtr() { destroy_resource(); }
 
@@ -92,13 +97,15 @@ template <class T> void UniquePtr<T[]>::destroy_resource() {
     delete[] release();
 }
 
-template <class T>
-template <class U, class, std::size_t>
-void UniquePtr<T[]>::replace_resource(U *value) {
-    if (pointer != value) {
-        UniquePtr incoming(value);
-        swap(incoming);
-    }
+template <class T> void UniquePtr<T[]>::create_resource(std::size_t size) {
+    T *replacement = new T[size]{};
+    T *old = pointer;
+    pointer = replacement;
+    delete[] old;
+}
+
+template <class T> void UniquePtr<T[]>::replace_resource(UniquePtr other) {
+    *this = std::move(other);
 }
 
 template <class T> void UniquePtr<T[]>::swap(UniquePtr &other) {
@@ -109,4 +116,24 @@ template <class T> T *UniquePtr<T[]>::release() {
     T *old = pointer;
     pointer = nullptr;
     return old;
+}
+
+// фабрика
+
+template <class T> UniquePtr<T> make_unique() {
+    UniquePtr<T> result;
+    result.create_resource();
+    return result;
+}
+
+template <class T> UniquePtr<T> make_unique(const T &value) {
+    UniquePtr<T> result;
+    result.create_resource(value);
+    return result;
+}
+
+template <class T> UniquePtr<T[]> make_unique_array(std::size_t size) {
+    UniquePtr<T[]> result;
+    result.create_resource(size);
+    return result;
 }

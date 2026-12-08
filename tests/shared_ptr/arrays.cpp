@@ -16,31 +16,33 @@ TEST(SharedPtrArrays, DefaultConstructorIsEmpty) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrArrays, RawConstructorStoresFirstElementAddress) {
+TEST(SharedPtrArrays, FactoryValueInitializesElements) {
     //prepare
-    int *raw = new int[2]{7, 42};
+    const std::size_t size = 2;
 
     //act
-    const SharedPtr<int[]> pointer(raw);
+    const SharedPtr<int[]> pointer = make_shared_array<int>(size);
 
     //assert
-    EXPECT_EQ(pointer.get(), raw);
+    EXPECT_EQ(pointer.get()[0], 0);
+    EXPECT_EQ(pointer.get()[1], 0);
 }
 
-TEST(SharedPtrArrays, RawConstructorAcceptsTypedNull) {
+TEST(SharedPtrArrays, RawConstructorRejectsMatchingType) {
     //prepare
-    int *raw = nullptr;
 
     //act
-    const SharedPtr<int[]> pointer(raw);
+    const bool allowed = can_construct<SharedPtr<int[]>, int *>(0);
 
     //assert
-    EXPECT_FALSE(pointer);
+    EXPECT_FALSE(allowed);
 }
 
 TEST(SharedPtrArrays, IndexReadsFirstElement) {
     //prepare
-    const SharedPtr<int[]> pointer(new int[2]{7, 42});
+    const SharedPtr<int[]> pointer = make_shared_array<int>(2);
+    pointer.get()[0] = 7;
+    pointer.get()[1] = 42;
 
     //act
     int value = pointer[0];
@@ -51,7 +53,9 @@ TEST(SharedPtrArrays, IndexReadsFirstElement) {
 
 TEST(SharedPtrArrays, IndexReadsLastElement) {
     //prepare
-    const SharedPtr<int[]> pointer(new int[2]{7, 42});
+    const SharedPtr<int[]> pointer = make_shared_array<int>(2);
+    pointer.get()[0] = 7;
+    pointer.get()[1] = 42;
 
     //act
     int value = pointer[1];
@@ -62,8 +66,8 @@ TEST(SharedPtrArrays, IndexReadsLastElement) {
 
 TEST(SharedPtrArrays, IndexAllowsWriting) {
     //prepare
-    int *raw = new int[2]{7, 8};
-    const SharedPtr<int[]> pointer(raw);
+    const SharedPtr<int[]> pointer = make_shared_array<int>(2);
+    int *raw = pointer.get();
 
     //act
     pointer[1] = 42;
@@ -85,8 +89,8 @@ TEST(SharedPtrArrays, GetReturnsNullForEmptyPointer) {
 
 TEST(SharedPtrArrays, GetReturnsFirstElementAddress) {
     //prepare
-    int *raw = new int[2]{7, 42};
-    const SharedPtr<int[]> pointer(raw);
+    const SharedPtr<int[]> pointer = make_shared_array<int>(2);
+    int *raw = &pointer[0];
 
     //act
     int *result = pointer.get();
@@ -108,7 +112,7 @@ TEST(SharedPtrArrays, BoolIsFalseForEmptyPointer) {
 
 TEST(SharedPtrArrays, BoolIsTrueForOwnedArray) {
     //prepare
-    const SharedPtr<int[]> pointer(new int[2]{7, 42});
+    const SharedPtr<int[]> pointer = make_shared_array<int>(2);
 
     //act
     const bool has_value = static_cast<bool>(pointer);
@@ -119,8 +123,8 @@ TEST(SharedPtrArrays, BoolIsTrueForOwnedArray) {
 
 TEST(SharedPtrArrays, MoveConstructorTransfersArray) {
     //prepare
-    int *raw = new int[2]{7, 42};
-    SharedPtr<int[]> source(raw);
+    SharedPtr<int[]> source = make_shared_array<int>(2);
+    int *raw = source.get();
 
     //act
     const SharedPtr<int[]> result(std::move(source));
@@ -143,7 +147,7 @@ TEST(SharedPtrArrays, MoveConstructorAcceptsEmptySource) {
 
 TEST(SharedPtrArrays, ConvertingMoveAddsConst) {
     //prepare
-    SharedPtr<int[]> source(new int[2]{7, 42});
+    SharedPtr<int[]> source = make_shared_array<int>(2);
     int *raw = source.get();
 
     //act
@@ -156,8 +160,8 @@ TEST(SharedPtrArrays, ConvertingMoveAddsConst) {
 
 TEST(SharedPtrArrays, MoveAssignmentAcceptsEmptyTarget) {
     //prepare
-    int *raw = new int[2]{7, 42};
-    SharedPtr<int[]> source(raw);
+    SharedPtr<int[]> source = make_shared_array<int>(2);
+    int *raw = source.get();
     SharedPtr<int[]> target;
 
     //act
@@ -171,7 +175,7 @@ TEST(SharedPtrArrays, MoveAssignmentAcceptsEmptyTarget) {
 TEST(SharedPtrArrays, MoveAssignmentAcceptsEmptySource) {
     //prepare
     SharedPtr<int[]> source;
-    SharedPtr<int[]> target(new int[2]{7, 42});
+    SharedPtr<int[]> target = make_shared_array<int>(2);
 
     //act
     target = std::move(source);
@@ -182,7 +186,7 @@ TEST(SharedPtrArrays, MoveAssignmentAcceptsEmptySource) {
 
 TEST(SharedPtrArrays, SelfMovePreservesArray) {
     //prepare
-    SharedPtr<int[]> target(new int[2]{7, 42});
+    SharedPtr<int[]> target = make_shared_array<int>(2);
     SharedPtr<int[]> &source = target;
     int *raw = target.get();
 
@@ -195,7 +199,7 @@ TEST(SharedPtrArrays, SelfMovePreservesArray) {
 
 TEST(SharedPtrArrays, DeleteOwnershipClearsArrayAddress) {
     //prepare
-    SharedPtr<int[]> pointer(new int[2]{7, 42});
+    SharedPtr<int[]> pointer = make_shared_array<int>(2);
 
     //act
     pointer.delete_ownership();
@@ -215,13 +219,15 @@ TEST(SharedPtrArrays, DeleteOwnershipAcceptsEmptyPointer) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrArrays, ReplaceResourceWithCurrentAddressPreservesArray) {
+TEST(SharedPtrArrays, ReplaceResourceWithSelfPreservesArray) {
     //prepare
-    SharedPtr<int[]> pointer(new int[2]{7, 42});
+    SharedPtr<int[]> pointer = make_shared_array<int>(2);
+    pointer.get()[0] = 7;
+    pointer.get()[1] = 42;
     int *raw = pointer.get();
 
     //act
-    pointer.replace_resource(raw);
+    pointer.replace_resource(pointer);
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
@@ -230,11 +236,12 @@ TEST(SharedPtrArrays, ReplaceResourceWithCurrentAddressPreservesArray) {
 
 TEST(SharedPtrArrays, ReplaceResourceReplacesArray) {
     //prepare
-    SharedPtr<int[]> pointer(new int[1]{7});
-    int *replacement = new int[2]{42, 43};
+    SharedPtr<int[]> pointer = make_shared_array<int>(1);
+    SharedPtr<int[]> incoming = make_shared_array<int>(2);
+    int *replacement = incoming.get();
 
     //act
-    pointer.replace_resource(replacement);
+    pointer.replace_resource(std::move(incoming));
 
     //assert
     EXPECT_EQ(pointer.get(), replacement);
@@ -242,7 +249,7 @@ TEST(SharedPtrArrays, ReplaceResourceReplacesArray) {
 
 TEST(SharedPtrArrays, SwapWithEmptyMovesArrayAddress) {
     //prepare
-    SharedPtr<int[]> first(new int[2]{7, 42});
+    SharedPtr<int[]> first = make_shared_array<int>(2);
     SharedPtr<int[]> second;
     int *raw = first.get();
 
@@ -256,8 +263,8 @@ TEST(SharedPtrArrays, SwapWithEmptyMovesArrayAddress) {
 
 TEST(SharedPtrArrays, SwapExchangesTwoArrays) {
     //prepare
-    SharedPtr<int[]> first(new int[1]{7});
-    SharedPtr<int[]> second(new int[2]{42, 43});
+    SharedPtr<int[]> first = make_shared_array<int>(1);
+    SharedPtr<int[]> second = make_shared_array<int>(2);
     int *first_address = first.get();
     int *second_address = second.get();
 
@@ -271,8 +278,10 @@ TEST(SharedPtrArrays, SwapExchangesTwoArrays) {
 
 TEST(SharedPtrArrays, DestructorDestroysEveryElement) {
     //prepare
-    SharedPtr<std::shared_ptr<int>[]> *pointer = new SharedPtr<std::shared_ptr<int>[]>(
-        new std::shared_ptr<int>[2]{std::make_shared<int>(7), std::make_shared<int>(42)});
+    SharedPtr<std::shared_ptr<int>[]> *pointer =
+        new SharedPtr<std::shared_ptr<int>[]>(make_shared_array<std::shared_ptr<int>>(2));
+    (*pointer)[0] = std::make_shared<int>(7);
+    (*pointer)[1] = std::make_shared<int>(42);
     std::weak_ptr<int> first = (*pointer)[0];
     std::weak_ptr<int> last = (*pointer)[1];
 
@@ -284,15 +293,11 @@ TEST(SharedPtrArrays, DestructorDestroysEveryElement) {
     EXPECT_TRUE(last.expired());
 }
 
-TEST(SharedPtrArrays, RawConstructorRejectsArrayUpcast) {
+TEST(SharedPtrArrays, ReplaceResourceRejectsRawAddress) {
     //prepare
-    struct Base {
-        virtual ~Base() = default;
-    };
-    struct Derived : Base {};
 
     //act
-    const bool allowed = can_construct<SharedPtr<Base[]>, Derived *>(0);
+    const bool allowed = can_replace_resource<SharedPtr<int[]>, int *>(0);
 
     //assert
     EXPECT_FALSE(allowed);
@@ -334,7 +339,7 @@ TEST(SharedPtrArrays, ScalarCannotBecomeArrayOwner) {
 
 TEST(SharedPtrArrays, CopyConstructorSharesArray) {
     //prepare
-    const SharedPtr<int[]> source(new int[2]{7, 42});
+    const SharedPtr<int[]> source = make_shared_array<int>(2);
 
     //act
     const SharedPtr<int[]> copy(source);
@@ -356,7 +361,7 @@ TEST(SharedPtrArrays, CopyConstructorAcceptsEmptySource) {
 
 TEST(SharedPtrArrays, ConvertingCopyAddsConst) {
     //prepare
-    const SharedPtr<int[]> source(new int[2]{7, 42});
+    const SharedPtr<int[]> source = make_shared_array<int>(2);
 
     //act
     const SharedPtr<const int[]> copy = source;
@@ -367,7 +372,7 @@ TEST(SharedPtrArrays, ConvertingCopyAddsConst) {
 
 TEST(SharedPtrArrays, CopyAssignmentSharesArray) {
     //prepare
-    const SharedPtr<int[]> source(new int[2]{7, 42});
+    const SharedPtr<int[]> source = make_shared_array<int>(2);
     SharedPtr<int[]> target;
 
     //act
@@ -380,7 +385,7 @@ TEST(SharedPtrArrays, CopyAssignmentSharesArray) {
 TEST(SharedPtrArrays, CopyAssignmentAcceptsEmptySource) {
     //prepare
     const SharedPtr<int[]> source;
-    SharedPtr<int[]> target(new int[2]{7, 42});
+    SharedPtr<int[]> target = make_shared_array<int>(2);
 
     //act
     target = source;
@@ -391,8 +396,8 @@ TEST(SharedPtrArrays, CopyAssignmentAcceptsEmptySource) {
 
 TEST(SharedPtrArrays, DeleteOwnershipOfOneOwnerKeepsArrayAlive) {
     //prepare
-    SharedPtr<std::shared_ptr<int>[]> pointer(
-        new std::shared_ptr<int>[1]{std::make_shared<int>(42)});
+    SharedPtr<std::shared_ptr<int>[]> pointer = make_shared_array<std::shared_ptr<int>>(1);
+    pointer[0] = std::make_shared<int>(42);
     const SharedPtr<std::shared_ptr<int>[]> other(pointer);
     std::weak_ptr<int> observed = other[0];
 
@@ -411,7 +416,7 @@ TEST(SharedPtrArrays, ReplaceResourceRejectsArrayUpcast) {
     struct Derived : Base {};
 
     //act
-    const bool allowed = can_replace_resource<SharedPtr<Base[]>, Derived *>(0);
+    const bool allowed = can_replace_resource<SharedPtr<Base[]>, SharedPtr<Derived[]>>(0);
 
     //assert
     EXPECT_FALSE(allowed);

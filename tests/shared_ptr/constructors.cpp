@@ -15,32 +15,31 @@ TEST(SharedPtrConstructors, DefaultConstructorIsEmpty) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(SharedPtrConstructors, RawConstructorIsEmptyForTypedNull) {
+TEST(SharedPtrConstructors, RawConstructorRejectsMatchingType) {
     //prepare
-    int *raw = nullptr;
 
     //act
-    const SharedPtr<int> pointer(raw);
+    const bool allowed = can_construct<SharedPtr<int>, int *>(0);
 
     //assert
-    EXPECT_EQ(pointer.get(), nullptr);
+    EXPECT_FALSE(allowed);
 }
 
-TEST(SharedPtrConstructors, RawConstructorStoresAddress) {
+TEST(SharedPtrConstructors, FactoryCreatesObjectWithGivenValue) {
     //prepare
-    int *raw = new int(42);
+    const int value = 42;
 
     //act
-    const SharedPtr<int> pointer(raw);
+    const SharedPtr<int> pointer = ::make_shared<int>(value);
 
     //assert
-    EXPECT_EQ(pointer.get(), raw);
+    EXPECT_EQ(*pointer, value);
 }
 
 TEST(SharedPtrConstructors, MoveConstructorTransfersAddress) {
     //prepare
-    int *raw = new int(42);
-    SharedPtr<int> source(raw);
+    SharedPtr<int> source = ::make_shared<int>(42);
+    int *raw = source.get();
 
     //act
     const SharedPtr<int> result(std::move(source));
@@ -70,7 +69,7 @@ TEST(SharedPtrConstructors, ConvertingMoveAdjustsBaseAddress) {
         virtual ~Base() = default;
     };
     struct Derived : Left, Base {};
-    SharedPtr<Derived> source(new Derived());
+    SharedPtr<Derived> source = ::make_shared<Derived>();
     Base *raw = source.get();
 
     //act
@@ -96,17 +95,17 @@ TEST(SharedPtrConstructors, ConvertingMoveAcceptsEmptySource) {
     EXPECT_EQ(result.get(), nullptr);
 }
 
-TEST(SharedPtrConstructors, RawConstructorAcceptsDerivedAddress) {
+TEST(SharedPtrConstructors, FactoryOwnerConvertsToBase) {
     //prepare
     struct Base {
         virtual ~Base() = default;
     };
     struct Derived : Base {};
-    Derived *raw = new Derived();
-    Base *base = raw;
+    SharedPtr<Derived> source = ::make_shared<Derived>();
+    Base *base = source.get();
 
     //act
-    const SharedPtr<Base> result(raw);
+    const SharedPtr<Base> result(std::move(source));
 
     //assert
     EXPECT_EQ(result.get(), base);
@@ -126,11 +125,11 @@ TEST(SharedPtrConstructors, ConvertingConstructorRejectsDowncast) {
     EXPECT_FALSE(allowed);
 }
 
-TEST(SharedPtrConstructors, RawConstructorRejectsUnrelatedType) {
+TEST(SharedPtrConstructors, ReplaceResourceRejectsRawAddress) {
     //prepare
 
     //act
-    const bool allowed = can_construct<SharedPtr<int>, double *>(0);
+    const bool allowed = can_replace_resource<SharedPtr<int>, int *>(0);
 
     //assert
     EXPECT_FALSE(allowed);
@@ -138,8 +137,8 @@ TEST(SharedPtrConstructors, RawConstructorRejectsUnrelatedType) {
 
 TEST(SharedPtrConstructors, CopyConstructorSharesAddress) {
     //prepare
-    int *raw = new int(42);
-    const SharedPtr<int> source(raw);
+    const SharedPtr<int> source = ::make_shared<int>(42);
+    int *raw = source.get();
 
     //act
     const SharedPtr<int> copy(source);
@@ -163,7 +162,7 @@ TEST(SharedPtrConstructors, ConvertingCopySharesBaseSubobject) {
     //prepare
     struct Base {};
     struct Derived : Base {};
-    const SharedPtr<Derived> source(new Derived());
+    const SharedPtr<Derived> source = ::make_shared<Derived>();
     Base *expected = source.get();
 
     //act
@@ -188,7 +187,7 @@ TEST(SharedPtrConstructors, ConvertingCopyAcceptsEmptySource) {
 
 TEST(SharedPtrConstructors, ConvertingCopyAddsConst) {
     //prepare
-    const SharedPtr<int> source(new int(42));
+    const SharedPtr<int> source = ::make_shared<int>(42);
 
     //act
     const SharedPtr<const int> result = source;

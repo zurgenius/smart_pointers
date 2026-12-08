@@ -15,32 +15,31 @@ TEST(UniquePtrConstructors, DefaultConstructorIsEmpty) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrConstructors, RawConstructorIsEmptyForTypedNull) {
+TEST(UniquePtrConstructors, RawConstructorRejectsMatchingType) {
     //prepare
-    int *raw = nullptr;
 
     //act
-    const UniquePtr<int> pointer(raw);
+    const bool allowed = can_construct<UniquePtr<int>, int *>(0);
 
     //assert
-    EXPECT_EQ(pointer.get(), nullptr);
+    EXPECT_FALSE(allowed);
 }
 
-TEST(UniquePtrConstructors, RawConstructorStoresAddress) {
+TEST(UniquePtrConstructors, FactoryCreatesObjectWithGivenValue) {
     //prepare
-    int *raw = new int(42);
+    const int value = 42;
 
     //act
-    const UniquePtr<int> pointer(raw);
+    const UniquePtr<int> pointer = ::make_unique<int>(value);
 
     //assert
-    EXPECT_EQ(pointer.get(), raw);
+    EXPECT_EQ(*pointer, value);
 }
 
 TEST(UniquePtrConstructors, MoveConstructorTransfersAddress) {
     //prepare
-    int *raw = new int(42);
-    UniquePtr<int> source(raw);
+    UniquePtr<int> source = ::make_unique<int>(42);
+    int *raw = source.get();
 
     //act
     const UniquePtr<int> result(std::move(source));
@@ -70,7 +69,7 @@ TEST(UniquePtrConstructors, ConvertingMoveAdjustsBaseAddress) {
         virtual ~Base() = default;
     };
     struct Derived : Left, Base {};
-    UniquePtr<Derived> source(new Derived());
+    UniquePtr<Derived> source = ::make_unique<Derived>();
     Base *raw = source.get();
 
     //act
@@ -96,17 +95,17 @@ TEST(UniquePtrConstructors, ConvertingMoveAcceptsEmptySource) {
     EXPECT_EQ(result.get(), nullptr);
 }
 
-TEST(UniquePtrConstructors, RawConstructorAcceptsDerivedAddress) {
+TEST(UniquePtrConstructors, FactoryOwnerConvertsToBase) {
     //prepare
     struct Base {
         virtual ~Base() = default;
     };
     struct Derived : Base {};
-    Derived *raw = new Derived();
-    Base *base = raw;
+    UniquePtr<Derived> source = ::make_unique<Derived>();
+    Base *base = source.get();
 
     //act
-    const UniquePtr<Base> result(raw);
+    const UniquePtr<Base> result(std::move(source));
 
     //assert
     EXPECT_EQ(result.get(), base);
@@ -126,11 +125,11 @@ TEST(UniquePtrConstructors, ConvertingConstructorRejectsDowncast) {
     EXPECT_FALSE(allowed);
 }
 
-TEST(UniquePtrConstructors, RawConstructorRejectsUnrelatedType) {
+TEST(UniquePtrConstructors, ReplaceResourceRejectsRawAddress) {
     //prepare
 
     //act
-    const bool allowed = can_construct<UniquePtr<int>, double *>(0);
+    const bool allowed = can_replace_resource<UniquePtr<int>, int *>(0);
 
     //assert
     EXPECT_FALSE(allowed);
@@ -148,7 +147,7 @@ TEST(UniquePtrConstructors, CopyConstructorIsUnavailable) {
 
 TEST(UniquePtrConstructors, ConvertingMoveAddsConst) {
     //prepare
-    UniquePtr<int> source(new int(42));
+    UniquePtr<int> source = ::make_unique<int>(42);
     int *raw = source.get();
 
     //act

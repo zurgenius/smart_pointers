@@ -18,7 +18,6 @@ template <class T> class UniquePtr {
   public:
     // Конструкторы и деструктор
     UniquePtr() = default;
-    template <class U, class = Compatible<U>> UniquePtr(U *value);
     UniquePtr(const UniquePtr &) = delete;
     UniquePtr(UniquePtr &&other);
     template <class U, class = Compatible<U>> UniquePtr(UniquePtr<U> &&other);
@@ -33,8 +32,9 @@ template <class T> class UniquePtr {
     // Операции владения
     UniquePtr &operator=(UniquePtr other);
     void destroy_resource();
-    template <class U, class = Compatible<U>, std::size_t = sizeof(U)>
-    void replace_resource(U *value);
+    void create_resource();
+    void create_resource(const T &value);
+    void replace_resource(UniquePtr other);
     void swap(UniquePtr &other);
     T *release();
 };
@@ -49,7 +49,6 @@ template <class T> class UniquePtr<T[]> {
   public:
     // Конструкторы и деструктор
     UniquePtr() = default;
-    template <class U, class = Compatible<U>> UniquePtr(U *value);
     UniquePtr(const UniquePtr &) = delete;
     UniquePtr(UniquePtr &&other);
     template <class U, class = Compatible<U>> UniquePtr(UniquePtr<U[]> &&other);
@@ -63,8 +62,8 @@ template <class T> class UniquePtr<T[]> {
     // Операции владения
     UniquePtr &operator=(UniquePtr other);
     void destroy_resource();
-    template <class U, class = Compatible<U>, std::size_t = sizeof(U)>
-    void replace_resource(U *value);
+    void create_resource(std::size_t size);
+    void replace_resource(UniquePtr other);
     void swap(UniquePtr &other);
     T *release();
 };

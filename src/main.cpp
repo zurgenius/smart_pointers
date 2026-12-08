@@ -6,7 +6,7 @@
 #include <utility>
 
 int main() {
-    // SharedPtr<int> value(new int(42));
+    // SharedPtr<int> value = make_shared<int>(42);
     // std::cout << "Начальное значение: " << *value << '\n';
 
     // {
@@ -20,12 +20,12 @@ int main() {
 
     // std::cout << "Значение после выхода из блока: " << *value << '\n';
 
-    // SharedPtr<MutableArraySequence<SharedPtr<int>>> array(
-    //     new MutableArraySequence<SharedPtr<int>>());
+    // SharedPtr<MutableArraySequence<SharedPtr<int>>> array =
+    //     make_shared<MutableArraySequence<SharedPtr<int>>>();
     // SharedPtr<Sequence<SharedPtr<int>>> sequence = array;
     // array.delete_ownership();
     // sequence->append(value);
-    // sequence->append(SharedPtr<int>(new int(7)));
+    // sequence->append(make_shared<int>(7));
     // value.delete_ownership();
 
     // std::cout << "Значения остаются у Sequence:";
@@ -34,10 +34,10 @@ int main() {
     // }
     // std::cout << '\n';
 
-    // UniquePtr<int> number(new int(3));
+    // UniquePtr<int> number = make_unique<int>(3);
     // UniquePtr<int> transferred(std::move(number));
     // std::cout << "Значение передано единственному владельцу: " << *transferred << '\n';
     // std::cout << "Источник пуст: " << (!number ? "true" : "false") << '\n';
-    SharedPtr<Sequence<int>> some_smart_ptr(new MutableArraySequence<int>());
+    SharedPtr<Sequence<int>> some_smart_ptr = make_shared<MutableArraySequence<int>>();
     return 0;
 }

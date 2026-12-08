@@ -8,8 +8,8 @@
 
 TEST(UniquePtrAssignment, MoveAssignmentAcceptsEmptyTarget) {
     //prepare
-    int *raw = new int(42);
-    UniquePtr<int> source(raw);
+    UniquePtr<int> source = ::make_unique<int>(42);
+    int *raw = source.get();
     UniquePtr<int> target;
 
     //act
@@ -22,9 +22,11 @@ TEST(UniquePtrAssignment, MoveAssignmentAcceptsEmptyTarget) {
 
 TEST(UniquePtrAssignment, MoveAssignmentReleasesPreviousObject) {
     //prepare
-    UniquePtr<std::shared_ptr<int>> target(new std::shared_ptr<int>(std::make_shared<int>(7)));
+    UniquePtr<std::shared_ptr<int>> target =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(7));
     std::weak_ptr<int> old = *target;
-    UniquePtr<std::shared_ptr<int>> source(new std::shared_ptr<int>(std::make_shared<int>(42)));
+    UniquePtr<std::shared_ptr<int>> source =
+        ::make_unique<std::shared_ptr<int>>(std::make_shared<int>(42));
 
     //act
     target = std::move(source);
@@ -36,7 +38,7 @@ TEST(UniquePtrAssignment, MoveAssignmentReleasesPreviousObject) {
 TEST(UniquePtrAssignment, MoveAssignmentAcceptsEmptySource) {
     //prepare
     UniquePtr<int> source;
-    UniquePtr<int> target(new int(42));
+    UniquePtr<int> target = ::make_unique<int>(42);
 
     //act
     target = std::move(source);
@@ -47,7 +49,7 @@ TEST(UniquePtrAssignment, MoveAssignmentAcceptsEmptySource) {
 
 TEST(UniquePtrAssignment, SelfMovePreservesOwnership) {
     //prepare
-    UniquePtr<int> target(new int(42));
+    UniquePtr<int> target = ::make_unique<int>(42);
     UniquePtr<int> &source = target;
     int *raw = target.get();
 
@@ -63,9 +65,9 @@ TEST(UniquePtrAssignment, MoveAssignmentFromOwnedChildKeepsChildObject) {
     struct Node {
         UniquePtr<Node> child;
     };
-    UniquePtr<Node> root(new Node());
-    Node *child = new Node();
-    root->child.replace_resource(child);
+    UniquePtr<Node> root = ::make_unique<Node>();
+    root->child = ::make_unique<Node>();
+    Node *child = root->child.get();
 
     //act
     root = std::move(root->child);
@@ -80,7 +82,7 @@ TEST(UniquePtrAssignment, ConvertingMoveAssignmentKeepsBaseAddress) {
         virtual ~Base() = default;
     };
     struct Derived : Base {};
-    UniquePtr<Derived> source(new Derived());
+    UniquePtr<Derived> source = ::make_unique<Derived>();
     UniquePtr<Base> target;
     const Base *expected = source.get();
 

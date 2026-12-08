@@ -42,11 +42,6 @@ template <class Block, class U> SharedPtrControlBlock *make_shared_ptr_block(U *
 // Конструкторы и деструктор
 
 template <class T>
-template <class U, class>
-SharedPtr<T>::SharedPtr(U *value)
-    : SharedPtrOwner(make_shared_ptr_block<SharedPtrObjectBlock<U>>(value)), pointer(value) {}
-
-template <class T>
 SharedPtr<T>::SharedPtr(const SharedPtr &other) : SharedPtrOwner(other), pointer(other.pointer) {}
 
 template <class T>
@@ -88,14 +83,25 @@ template <class T> SharedPtr<T> &SharedPtr<T>::operator=(SharedPtr other) {
 
 template <class T> void SharedPtr<T>::delete_ownership() {
     pointer = nullptr;
-    release_block();
+    replace_block(nullptr);
 }
 
-template <class T> template <class U, class> void SharedPtr<T>::replace_resource(U *value) {
-    if (value != pointer) {
-        SharedPtr incoming(value);
-        swap(incoming);
-    }
+template <class T> void SharedPtr<T>::create_resource() {
+    T *value = new T{};
+    SharedPtrControlBlock *replacement = make_shared_ptr_block<SharedPtrObjectBlock<T>>(value);
+    pointer = value;
+    replace_block(replacement);
+}
+
+template <class T> void SharedPtr<T>::create_resource(const T &value) {
+    T *object = new T(value);
+    SharedPtrControlBlock *replacement = make_shared_ptr_block<SharedPtrObjectBlock<T>>(object);
+    pointer = object;
+    replace_block(replacement);
+}
+
+template <class T> void SharedPtr<T>::replace_resource(SharedPtr other) {
+    *this = std::move(other);
 }
 
 template <class T> void SharedPtr<T>::swap(SharedPtr &other) {
@@ -106,11 +112,6 @@ template <class T> void SharedPtr<T>::swap(SharedPtr &other) {
 // SharedPtr для массивов.
 
 // Конструкторы и деструктор
-
-template <class T>
-template <class U, class>
-SharedPtr<T[]>::SharedPtr(U *value)
-    : SharedPtrOwner(make_shared_ptr_block<SharedPtrArrayBlock<U>>(value)), pointer(value) {}
 
 template <class T>
 SharedPtr<T[]>::SharedPtr(const SharedPtr &other) : SharedPtrOwner(other), pointer(other.pointer) {}
@@ -153,17 +154,41 @@ template <class T> SharedPtr<T[]> &SharedPtr<T[]>::operator=(SharedPtr other) {
 
 template <class T> void SharedPtr<T[]>::delete_ownership() {
     pointer = nullptr;
-    release_block();
+    replace_block(nullptr);
 }
 
-template <class T> template <class U, class> void SharedPtr<T[]>::replace_resource(U *value) {
-    if (value != pointer) {
-        SharedPtr incoming(value);
-        swap(incoming);
-    }
+template <class T> void SharedPtr<T[]>::create_resource(std::size_t size) {
+    T *value = new T[size]{};
+    SharedPtrControlBlock *replacement = make_shared_ptr_block<SharedPtrArrayBlock<T>>(value);
+    pointer = value;
+    replace_block(replacement);
+}
+
+template <class T> void SharedPtr<T[]>::replace_resource(SharedPtr other) {
+    *this = std::move(other);
 }
 
 template <class T> void SharedPtr<T[]>::swap(SharedPtr &other) {
     pointer = std::exchange(other.pointer, pointer);
     swap_blocks(other);
+}
+
+// фабрика
+
+template <class T> SharedPtr<T> make_shared() {
+    SharedPtr<T> result;
+    result.create_resource();
+    return result;
+}
+
+template <class T> SharedPtr<T> make_shared(const T &value) {
+    SharedPtr<T> result;
+    result.create_resource(value);
+    return result;
+}
+
+template <class T> SharedPtr<T[]> make_shared_array(std::size_t size) {
+    SharedPtr<T[]> result;
+    result.create_resource(size);
+    return result;
 }

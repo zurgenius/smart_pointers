@@ -17,8 +17,6 @@ class SharedPtrOwner {
     // Конструкторы и деструктор
     SharedPtrOwner() = default;
 
-    SharedPtrOwner(SharedPtrControlBlock *value) : block(value) {}
-
     SharedPtrOwner(const SharedPtrOwner &other) : block(other.block) {
         if (block) {
             ++block->owners;
@@ -27,14 +25,14 @@ class SharedPtrOwner {
 
     SharedPtrOwner(SharedPtrOwner &&other) : block(other.block) { other.block = nullptr; }
 
-    ~SharedPtrOwner() { release_block(); }
+    ~SharedPtrOwner() { replace_block(nullptr); }
 
     // Операции владения
     void swap_blocks(SharedPtrOwner &other) { block = std::exchange(other.block, block); }
 
-    void release_block() {
+    void replace_block(SharedPtrControlBlock *replacement) {
         SharedPtrControlBlock *old = block;
-        block = nullptr;
+        block = replacement;
         if (old && --old->owners == 0) {
             delete old;
         }
@@ -52,7 +50,6 @@ template <class T> class SharedPtr : public SharedPtrOwner {
   public:
     // Конструкторы и деструктор
     SharedPtr() = default;
-    template <class U, class = Compatible<U>> SharedPtr(U *value);
     SharedPtr(const SharedPtr &other);
     SharedPtr(SharedPtr &&other);
     template <class U, class = Compatible<U>> SharedPtr(const SharedPtr<U> &other);
@@ -68,7 +65,9 @@ template <class T> class SharedPtr : public SharedPtrOwner {
     // Операции владения
     SharedPtr &operator=(SharedPtr other);
     void delete_ownership();
-    template <class U, class = Compatible<U>> void replace_resource(U *value);
+    void create_resource();
+    void create_resource(const T &value);
+    void replace_resource(SharedPtr other);
     void swap(SharedPtr &other);
 };
 
@@ -82,7 +81,6 @@ template <class T> class SharedPtr<T[]> : public SharedPtrOwner {
   public:
     // Конструкторы и деструктор
     SharedPtr() = default;
-    template <class U, class = Compatible<U>> SharedPtr(U *value);
     SharedPtr(const SharedPtr &other);
     SharedPtr(SharedPtr &&other);
     template <class U, class = Compatible<U>> SharedPtr(const SharedPtr<U[]> &other);
@@ -97,7 +95,8 @@ template <class T> class SharedPtr<T[]> : public SharedPtrOwner {
     // Операции владения
     SharedPtr &operator=(SharedPtr other);
     void delete_ownership();
-    template <class U, class = Compatible<U>> void replace_resource(U *value);
+    void create_resource(std::size_t size);
+    void replace_resource(SharedPtr other);
     void swap(SharedPtr &other);
 };
 

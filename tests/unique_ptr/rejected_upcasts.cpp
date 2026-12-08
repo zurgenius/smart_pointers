@@ -17,10 +17,10 @@ int main() {
     UniquePtr<Base> pointer(std::move(source));
 #elif defined(REJECT_REPLACE)
     UniquePtr<Base> pointer;
-    Derived *raw = nullptr;
+    UniquePtr<Derived> source;
 
     //act
-    pointer.replace_resource(raw);
+    pointer.replace_resource(std::move(source));
 #endif
 
     //assert

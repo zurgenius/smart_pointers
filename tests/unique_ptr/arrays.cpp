@@ -16,31 +16,33 @@ TEST(UniquePtrArrays, DefaultConstructorIsEmpty) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrArrays, RawConstructorStoresFirstElementAddress) {
+TEST(UniquePtrArrays, FactoryValueInitializesElements) {
     //prepare
-    int *raw = new int[2]{7, 42};
+    const std::size_t size = 2;
 
     //act
-    const UniquePtr<int[]> pointer(raw);
+    const UniquePtr<int[]> pointer = make_unique_array<int>(size);
 
     //assert
-    EXPECT_EQ(pointer.get(), raw);
+    EXPECT_EQ(pointer.get()[0], 0);
+    EXPECT_EQ(pointer.get()[1], 0);
 }
 
-TEST(UniquePtrArrays, RawConstructorAcceptsTypedNull) {
+TEST(UniquePtrArrays, RawConstructorRejectsMatchingType) {
     //prepare
-    int *raw = nullptr;
 
     //act
-    const UniquePtr<int[]> pointer(raw);
+    const bool allowed = can_construct<UniquePtr<int[]>, int *>(0);
 
     //assert
-    EXPECT_FALSE(pointer);
+    EXPECT_FALSE(allowed);
 }
 
 TEST(UniquePtrArrays, IndexReadsFirstElement) {
     //prepare
-    const UniquePtr<int[]> pointer(new int[2]{7, 42});
+    const UniquePtr<int[]> pointer = make_unique_array<int>(2);
+    pointer.get()[0] = 7;
+    pointer.get()[1] = 42;
 
     //act
     int value = pointer[0];
@@ -51,7 +53,9 @@ TEST(UniquePtrArrays, IndexReadsFirstElement) {
 
 TEST(UniquePtrArrays, IndexReadsLastElement) {
     //prepare
-    const UniquePtr<int[]> pointer(new int[2]{7, 42});
+    const UniquePtr<int[]> pointer = make_unique_array<int>(2);
+    pointer.get()[0] = 7;
+    pointer.get()[1] = 42;
 
     //act
     int value = pointer[1];
@@ -62,8 +66,8 @@ TEST(UniquePtrArrays, IndexReadsLastElement) {
 
 TEST(UniquePtrArrays, IndexAllowsWriting) {
     //prepare
-    int *raw = new int[2]{7, 8};
-    const UniquePtr<int[]> pointer(raw);
+    const UniquePtr<int[]> pointer = make_unique_array<int>(2);
+    int *raw = pointer.get();
 
     //act
     pointer[1] = 42;
@@ -85,8 +89,8 @@ TEST(UniquePtrArrays, GetReturnsNullForEmptyPointer) {
 
 TEST(UniquePtrArrays, GetReturnsFirstElementAddress) {
     //prepare
-    int *raw = new int[2]{7, 42};
-    const UniquePtr<int[]> pointer(raw);
+    const UniquePtr<int[]> pointer = make_unique_array<int>(2);
+    int *raw = &pointer[0];
 
     //act
     int *result = pointer.get();
@@ -108,7 +112,7 @@ TEST(UniquePtrArrays, BoolIsFalseForEmptyPointer) {
 
 TEST(UniquePtrArrays, BoolIsTrueForOwnedArray) {
     //prepare
-    const UniquePtr<int[]> pointer(new int[2]{7, 42});
+    const UniquePtr<int[]> pointer = make_unique_array<int>(2);
 
     //act
     const bool has_value = static_cast<bool>(pointer);
@@ -119,8 +123,8 @@ TEST(UniquePtrArrays, BoolIsTrueForOwnedArray) {
 
 TEST(UniquePtrArrays, MoveConstructorTransfersArray) {
     //prepare
-    int *raw = new int[2]{7, 42};
-    UniquePtr<int[]> source(raw);
+    UniquePtr<int[]> source = make_unique_array<int>(2);
+    int *raw = source.get();
 
     //act
     const UniquePtr<int[]> result(std::move(source));
@@ -143,7 +147,7 @@ TEST(UniquePtrArrays, MoveConstructorAcceptsEmptySource) {
 
 TEST(UniquePtrArrays, ConvertingMoveAddsConst) {
     //prepare
-    UniquePtr<int[]> source(new int[2]{7, 42});
+    UniquePtr<int[]> source = make_unique_array<int>(2);
     int *raw = source.get();
 
     //act
@@ -156,8 +160,8 @@ TEST(UniquePtrArrays, ConvertingMoveAddsConst) {
 
 TEST(UniquePtrArrays, MoveAssignmentAcceptsEmptyTarget) {
     //prepare
-    int *raw = new int[2]{7, 42};
-    UniquePtr<int[]> source(raw);
+    UniquePtr<int[]> source = make_unique_array<int>(2);
+    int *raw = source.get();
     UniquePtr<int[]> target;
 
     //act
@@ -171,7 +175,7 @@ TEST(UniquePtrArrays, MoveAssignmentAcceptsEmptyTarget) {
 TEST(UniquePtrArrays, MoveAssignmentAcceptsEmptySource) {
     //prepare
     UniquePtr<int[]> source;
-    UniquePtr<int[]> target(new int[2]{7, 42});
+    UniquePtr<int[]> target = make_unique_array<int>(2);
 
     //act
     target = std::move(source);
@@ -182,7 +186,7 @@ TEST(UniquePtrArrays, MoveAssignmentAcceptsEmptySource) {
 
 TEST(UniquePtrArrays, SelfMovePreservesArray) {
     //prepare
-    UniquePtr<int[]> target(new int[2]{7, 42});
+    UniquePtr<int[]> target = make_unique_array<int>(2);
     UniquePtr<int[]> &source = target;
     int *raw = target.get();
 
@@ -195,7 +199,7 @@ TEST(UniquePtrArrays, SelfMovePreservesArray) {
 
 TEST(UniquePtrArrays, DestroyResourceClearsArrayAddress) {
     //prepare
-    UniquePtr<int[]> pointer(new int[2]{7, 42});
+    UniquePtr<int[]> pointer = make_unique_array<int>(2);
 
     //act
     pointer.destroy_resource();
@@ -215,13 +219,15 @@ TEST(UniquePtrArrays, DestroyResourceAcceptsEmptyPointer) {
     EXPECT_EQ(pointer.get(), nullptr);
 }
 
-TEST(UniquePtrArrays, ReplaceResourceWithCurrentAddressPreservesArray) {
+TEST(UniquePtrArrays, ReplaceResourceWithSelfPreservesArray) {
     //prepare
-    UniquePtr<int[]> pointer(new int[2]{7, 42});
+    UniquePtr<int[]> pointer = make_unique_array<int>(2);
+    pointer.get()[0] = 7;
+    pointer.get()[1] = 42;
     int *raw = pointer.get();
 
     //act
-    pointer.replace_resource(raw);
+    pointer.replace_resource(std::move(pointer));
 
     //assert
     EXPECT_EQ(pointer.get(), raw);
@@ -230,11 +236,12 @@ TEST(UniquePtrArrays, ReplaceResourceWithCurrentAddressPreservesArray) {
 
 TEST(UniquePtrArrays, ReplaceResourceReplacesArray) {
     //prepare
-    UniquePtr<int[]> pointer(new int[1]{7});
-    int *replacement = new int[2]{42, 43};
+    UniquePtr<int[]> pointer = make_unique_array<int>(1);
+    UniquePtr<int[]> incoming = make_unique_array<int>(2);
+    int *replacement = incoming.get();
 
     //act
-    pointer.replace_resource(replacement);
+    pointer.replace_resource(std::move(incoming));
 
     //assert
     EXPECT_EQ(pointer.get(), replacement);
@@ -242,7 +249,7 @@ TEST(UniquePtrArrays, ReplaceResourceReplacesArray) {
 
 TEST(UniquePtrArrays, SwapWithEmptyMovesArrayAddress) {
     //prepare
-    UniquePtr<int[]> first(new int[2]{7, 42});
+    UniquePtr<int[]> first = make_unique_array<int>(2);
     UniquePtr<int[]> second;
     int *raw = first.get();
 
@@ -256,8 +263,8 @@ TEST(UniquePtrArrays, SwapWithEmptyMovesArrayAddress) {
 
 TEST(UniquePtrArrays, SwapExchangesTwoArrays) {
     //prepare
-    UniquePtr<int[]> first(new int[1]{7});
-    UniquePtr<int[]> second(new int[2]{42, 43});
+    UniquePtr<int[]> first = make_unique_array<int>(1);
+    UniquePtr<int[]> second = make_unique_array<int>(2);
     int *first_address = first.get();
     int *second_address = second.get();
 
@@ -271,8 +278,10 @@ TEST(UniquePtrArrays, SwapExchangesTwoArrays) {
 
 TEST(UniquePtrArrays, DestructorDestroysEveryElement) {
     //prepare
-    UniquePtr<std::shared_ptr<int>[]> *pointer = new UniquePtr<std::shared_ptr<int>[]>(
-        new std::shared_ptr<int>[2]{std::make_shared<int>(7), std::make_shared<int>(42)});
+    UniquePtr<std::shared_ptr<int>[]> *pointer =
+        new UniquePtr<std::shared_ptr<int>[]>(make_unique_array<std::shared_ptr<int>>(2));
+    (*pointer)[0] = std::make_shared<int>(7);
+    (*pointer)[1] = std::make_shared<int>(42);
     std::weak_ptr<int> first = (*pointer)[0];
     std::weak_ptr<int> last = (*pointer)[1];
 
@@ -284,15 +293,11 @@ TEST(UniquePtrArrays, DestructorDestroysEveryElement) {
     EXPECT_TRUE(last.expired());
 }
 
-TEST(UniquePtrArrays, RawConstructorRejectsArrayUpcast) {
+TEST(UniquePtrArrays, ReplaceResourceRejectsRawAddress) {
     //prepare
-    struct Base {
-        virtual ~Base() = default;
-    };
-    struct Derived : Base {};
 
     //act
-    const bool allowed = can_construct<UniquePtr<Base[]>, Derived *>(0);
+    const bool allowed = can_replace_resource<UniquePtr<int[]>, int *>(0);
 
     //assert
     EXPECT_FALSE(allowed);
@@ -365,8 +370,8 @@ TEST(UniquePtrArrays, ReleaseReturnsNullForEmptyPointer) {
 
 TEST(UniquePtrArrays, ReleaseTransfersCleanupToCaller) {
     //prepare
-    UniquePtr<std::shared_ptr<int>[]> pointer(
-        new std::shared_ptr<int>[1]{std::make_shared<int>(42)});
+    UniquePtr<std::shared_ptr<int>[]> pointer = make_unique_array<std::shared_ptr<int>>(1);
+    pointer[0] = std::make_shared<int>(42);
     std::shared_ptr<int> *raw = pointer.get();
     std::weak_ptr<int> observed = raw[0];
 
@@ -388,7 +393,7 @@ TEST(UniquePtrArrays, ReplaceResourceRejectsArrayUpcast) {
     struct Derived : Base {};
 
     //act
-    const bool allowed = can_replace_resource<UniquePtr<Base[]>, Derived *>(0);
+    const bool allowed = can_replace_resource<UniquePtr<Base[]>, UniquePtr<Derived[]>>(0);
 
     //assert
     EXPECT_FALSE(allowed);

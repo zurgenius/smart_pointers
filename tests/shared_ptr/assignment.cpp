@@ -6,8 +6,8 @@
 
 TEST(SharedPtrAssignment, MoveAssignmentAcceptsEmptyTarget) {
     //prepare
-    int *raw = new int(42);
-    SharedPtr<int> source(raw);
+    SharedPtr<int> source = ::make_shared<int>(42);
+    int *raw = source.get();
     SharedPtr<int> target;
 
     //act
@@ -20,9 +20,11 @@ TEST(SharedPtrAssignment, MoveAssignmentAcceptsEmptyTarget) {
 
 TEST(SharedPtrAssignment, MoveAssignmentReleasesPreviousObject) {
     //prepare
-    SharedPtr<std::shared_ptr<int>> target(new std::shared_ptr<int>(std::make_shared<int>(7)));
+    SharedPtr<std::shared_ptr<int>> target =
+        ::make_shared<std::shared_ptr<int>>(std::make_shared<int>(7));
     std::weak_ptr<int> old = *target;
-    SharedPtr<std::shared_ptr<int>> source(new std::shared_ptr<int>(std::make_shared<int>(42)));
+    SharedPtr<std::shared_ptr<int>> source =
+        ::make_shared<std::shared_ptr<int>>(std::make_shared<int>(42));
 
     //act
     target = std::move(source);
@@ -34,7 +36,7 @@ TEST(SharedPtrAssignment, MoveAssignmentReleasesPreviousObject) {
 TEST(SharedPtrAssignment, MoveAssignmentAcceptsEmptySource) {
     //prepare
     SharedPtr<int> source;
-    SharedPtr<int> target(new int(42));
+    SharedPtr<int> target = ::make_shared<int>(42);
 
     //act
     target = std::move(source);
@@ -45,7 +47,7 @@ TEST(SharedPtrAssignment, MoveAssignmentAcceptsEmptySource) {
 
 TEST(SharedPtrAssignment, SelfMovePreservesOwnership) {
     //prepare
-    SharedPtr<int> target(new int(42));
+    SharedPtr<int> target = ::make_shared<int>(42);
     SharedPtr<int> &source = target;
     int *raw = target.get();
 
@@ -61,9 +63,9 @@ TEST(SharedPtrAssignment, MoveAssignmentFromOwnedChildKeepsChildObject) {
     struct Node {
         SharedPtr<Node> child;
     };
-    SharedPtr<Node> root(new Node());
-    Node *child = new Node();
-    root->child.replace_resource(child);
+    SharedPtr<Node> root = ::make_shared<Node>();
+    root->child = ::make_shared<Node>();
+    Node *child = root->child.get();
 
     //act
     root = std::move(root->child);
@@ -78,7 +80,7 @@ TEST(SharedPtrAssignment, ConvertingMoveAssignmentKeepsBaseAddress) {
         virtual ~Base() = default;
     };
     struct Derived : Base {};
-    SharedPtr<Derived> source(new Derived());
+    SharedPtr<Derived> source = ::make_shared<Derived>();
     SharedPtr<Base> target;
     const Base *expected = source.get();
 
@@ -92,7 +94,7 @@ TEST(SharedPtrAssignment, ConvertingMoveAssignmentKeepsBaseAddress) {
 
 TEST(SharedPtrAssignment, CopyAssignmentAcceptsEmptyTarget) {
     //prepare
-    const SharedPtr<int> source(new int(42));
+    const SharedPtr<int> source = ::make_shared<int>(42);
     SharedPtr<int> target;
 
     //act
@@ -105,7 +107,7 @@ TEST(SharedPtrAssignment, CopyAssignmentAcceptsEmptyTarget) {
 TEST(SharedPtrAssignment, CopyAssignmentAcceptsEmptySource) {
     //prepare
     const SharedPtr<int> source;
-    SharedPtr<int> target(new int(42));
+    SharedPtr<int> target = ::make_shared<int>(42);
 
     //act
     target = source;
@@ -116,10 +118,11 @@ TEST(SharedPtrAssignment, CopyAssignmentAcceptsEmptySource) {
 
 TEST(SharedPtrAssignment, CopyAssignmentReleasesPreviousObject) {
     //prepare
-    SharedPtr<std::shared_ptr<int>> target(new std::shared_ptr<int>(std::make_shared<int>(7)));
+    SharedPtr<std::shared_ptr<int>> target =
+        ::make_shared<std::shared_ptr<int>>(std::make_shared<int>(7));
     std::weak_ptr<int> old = *target;
-    const SharedPtr<std::shared_ptr<int>> source(
-        new std::shared_ptr<int>(std::make_shared<int>(42)));
+    const SharedPtr<std::shared_ptr<int>> source =
+        ::make_shared<std::shared_ptr<int>>(std::make_shared<int>(42));
 
     //act
     target = source;
@@ -130,7 +133,7 @@ TEST(SharedPtrAssignment, CopyAssignmentReleasesPreviousObject) {
 
 TEST(SharedPtrAssignment, SelfCopyPreservesOwnership) {
     //prepare
-    SharedPtr<int> target(new int(42));
+    SharedPtr<int> target = ::make_shared<int>(42);
     const SharedPtr<int> &source = target;
     int *raw = target.get();
 
@@ -143,7 +146,7 @@ TEST(SharedPtrAssignment, SelfCopyPreservesOwnership) {
 
 TEST(SharedPtrAssignment, CopyAssignmentBetweenOwnersOfSameObject) {
     //prepare
-    SharedPtr<int> target(new int(42));
+    SharedPtr<int> target = ::make_shared<int>(42);
     const SharedPtr<int> source(target);
     int *raw = target.get();
 
@@ -158,7 +161,7 @@ TEST(SharedPtrAssignment, ConvertingCopyAssignmentKeepsBaseAddress) {
     //prepare
     struct Base {};
     struct Derived : Base {};
-    const SharedPtr<Derived> source(new Derived());
+    const SharedPtr<Derived> source = ::make_shared<Derived>();
     SharedPtr<Base> target;
     const Base *expected = source.get();
 

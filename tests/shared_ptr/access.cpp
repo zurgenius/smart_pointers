@@ -15,8 +15,8 @@ TEST(SharedPtrAccess, GetReturnsNullForEmptyPointer) {
 
 TEST(SharedPtrAccess, GetReturnsOwnedAddress) {
     //prepare
-    int *raw = new int(42);
-    const SharedPtr<int> pointer(raw);
+    const SharedPtr<int> pointer = ::make_shared<int>(42);
+    int *raw = &*pointer;
 
     //act
     int *address = pointer.get();
@@ -27,7 +27,7 @@ TEST(SharedPtrAccess, GetReturnsOwnedAddress) {
 
 TEST(SharedPtrAccess, DereferenceReadsValue) {
     //prepare
-    const SharedPtr<int> pointer(new int(42));
+    const SharedPtr<int> pointer = ::make_shared<int>(42);
 
     //act
     int value = *pointer;
@@ -38,7 +38,7 @@ TEST(SharedPtrAccess, DereferenceReadsValue) {
 
 TEST(SharedPtrAccess, DereferenceAllowsWriting) {
     //prepare
-    const SharedPtr<int> pointer(new int(7));
+    const SharedPtr<int> pointer = ::make_shared<int>(7);
     int *raw = pointer.get();
 
     //act
@@ -53,7 +53,7 @@ TEST(SharedPtrAccess, ArrowReadsMember) {
     struct Point {
         int x;
     };
-    const SharedPtr<Point> pointer(new Point{42});
+    const SharedPtr<Point> pointer = ::make_shared<Point>(Point{42});
 
     //act
     int value = pointer->x;
@@ -67,7 +67,7 @@ TEST(SharedPtrAccess, ArrowAllowsWriting) {
     struct Point {
         int x;
     };
-    const SharedPtr<Point> pointer(new Point{7});
+    const SharedPtr<Point> pointer = ::make_shared<Point>(Point{7});
     Point *raw = pointer.get();
 
     //act
@@ -90,7 +90,7 @@ TEST(SharedPtrAccess, BoolIsFalseForEmptyPointer) {
 
 TEST(SharedPtrAccess, BoolIsTrueForOwnedObject) {
     //prepare
-    const SharedPtr<int> pointer(new int(42));
+    const SharedPtr<int> pointer = ::make_shared<int>(42);
 
     //act
     const bool has_value = static_cast<bool>(pointer);

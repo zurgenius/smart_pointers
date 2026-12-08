@@ -15,8 +15,8 @@ TEST(UniquePtrAccess, GetReturnsNullForEmptyPointer) {
 
 TEST(UniquePtrAccess, GetReturnsOwnedAddress) {
     //prepare
-    int *raw = new int(42);
-    const UniquePtr<int> pointer(raw);
+    const UniquePtr<int> pointer = ::make_unique<int>(42);
+    int *raw = &*pointer;
 
     //act
     int *address = pointer.get();
@@ -27,7 +27,7 @@ TEST(UniquePtrAccess, GetReturnsOwnedAddress) {
 
 TEST(UniquePtrAccess, DereferenceReadsValue) {
     //prepare
-    const UniquePtr<int> pointer(new int(42));
+    const UniquePtr<int> pointer = ::make_unique<int>(42);
 
     //act
     int value = *pointer;
@@ -38,7 +38,7 @@ TEST(UniquePtrAccess, DereferenceReadsValue) {
 
 TEST(UniquePtrAccess, DereferenceAllowsWriting) {
     //prepare
-    const UniquePtr<int> pointer(new int(7));
+    const UniquePtr<int> pointer = ::make_unique<int>(7);
     int *raw = pointer.get();
 
     //act
@@ -53,7 +53,7 @@ TEST(UniquePtrAccess, ArrowReadsMember) {
     struct Point {
         int x;
     };
-    const UniquePtr<Point> pointer(new Point{42});
+    const UniquePtr<Point> pointer = ::make_unique<Point>(Point{42});
 
     //act
     int value = pointer->x;
@@ -67,7 +67,7 @@ TEST(UniquePtrAccess, ArrowAllowsWriting) {
     struct Point {
         int x;
     };
-    const UniquePtr<Point> pointer(new Point{7});
+    const UniquePtr<Point> pointer = ::make_unique<Point>(Point{7});
     Point *raw = pointer.get();
 
     //act
@@ -90,7 +90,7 @@ TEST(UniquePtrAccess, BoolIsFalseForEmptyPointer) {
 
 TEST(UniquePtrAccess, BoolIsTrueForOwnedObject) {
     //prepare
-    const UniquePtr<int> pointer(new int(42));
+    const UniquePtr<int> pointer = ::make_unique<int>(42);
 
     //act
     const bool has_value = static_cast<bool>(pointer);
