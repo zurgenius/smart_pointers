@@ -7,14 +7,13 @@ template <class T> class UniquePtr {
   private:
     T *pointer = nullptr;
 
-    // Можно ли инициализировать T* из U*?
-    template <class U> using Compatible = std::enable_if_t<std::is_convertible_v<U *, T *>>;
-
-    // Запрещает владеть наследником через базу с невиртуальным деструктором.
-    template <class U, std::enable_if_t<std::is_same_v<const U, const T>, int> = 0>
-    void check_deletion();
-    template <class U, std::enable_if_t<!std::is_same_v<const U, const T>, int> = 0>
-    void check_deletion();
+    // U* приводится к T*, и при этом либо U и T совпадают без учёта const, либо у T виртуальный
+    // деструктор.
+    template <class U>
+    using Compatible =
+        std::enable_if_t<std::is_convertible_v<U *, T *> &&
+                         std::conditional_t<std::is_same_v<const U, const T>, std::true_type,
+                                            std::has_virtual_destructor<T>>::value>;
 
   public:
     // Конструкторы и деструктор

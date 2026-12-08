@@ -24,20 +24,27 @@ template <class T> struct SharedPtrArrayBlock : SharedPtrControlBlock {
     void destroy_resource() { delete[] array; }
 };
 
+// Создаёт блок и освобождает ресурс при ошибке выделения.
+template <class Block, class U> SharedPtrControlBlock *make_shared_ptr_block(U *value) {
+    if (!value) {
+        return nullptr;
+    }
+    try {
+        return new Block(value);
+    } catch (...) {
+        Block cleanup(value);
+        throw;
+    }
+}
+
 // SharedPtr для одиночных объектов.
 
 // Конструкторы и деструктор
 
-template <class T> template <class U, class> SharedPtr<T>::SharedPtr(U *value) : pointer(value) {
-    if (value) {
-        try {
-            block = new SharedPtrObjectBlock<U>(value);
-        } catch (...) {
-            delete value;
-            throw;
-        }
-    }
-}
+template <class T>
+template <class U, class>
+SharedPtr<T>::SharedPtr(U *value)
+    : SharedPtrOwner(make_shared_ptr_block<SharedPtrObjectBlock<U>>(value)), pointer(value) {}
 
 template <class T>
 SharedPtr<T>::SharedPtr(const SharedPtr &other) : SharedPtrOwner(other), pointer(other.pointer) {}
@@ -100,16 +107,10 @@ template <class T> void SharedPtr<T>::swap(SharedPtr &other) {
 
 // Конструкторы и деструктор
 
-template <class T> template <class U, class> SharedPtr<T[]>::SharedPtr(U *value) : pointer(value) {
-    if (value) {
-        try {
-            block = new SharedPtrArrayBlock<U>(value);
-        } catch (...) {
-            delete[] value;
-            throw;
-        }
-    }
-}
+template <class T>
+template <class U, class>
+SharedPtr<T[]>::SharedPtr(U *value)
+    : SharedPtrOwner(make_shared_ptr_block<SharedPtrArrayBlock<U>>(value)), pointer(value) {}
 
 template <class T>
 SharedPtr<T[]>::SharedPtr(const SharedPtr &other) : SharedPtrOwner(other), pointer(other.pointer) {}

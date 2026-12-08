@@ -4,9 +4,7 @@
 
 // Конструкторы и деструктор
 
-template <class T> template <class U, class> UniquePtr<T>::UniquePtr(U *value) : pointer(value) {
-    check_deletion<U>();
-}
+template <class T> template <class U, class> UniquePtr<T>::UniquePtr(U *value) : pointer(value) {}
 
 template <class T> UniquePtr<T>::UniquePtr(UniquePtr &&other) : pointer(other.release()) {}
 
@@ -35,18 +33,16 @@ template <class T> UniquePtr<T> &UniquePtr<T>::operator=(UniquePtr other) {
 }
 
 template <class T> void UniquePtr<T>::destroy_resource() {
-    T *empty = nullptr;
-    replace_resource(empty);
+    static_cast<void>(sizeof(T));
+    delete release();
 }
 
 template <class T>
 template <class U, class, std::size_t>
 void UniquePtr<T>::replace_resource(U *value) {
-    check_deletion<U>();
     if (pointer != value) {
-        T *old = pointer;
-        pointer = value;
-        delete old;
+        UniquePtr incoming(value);
+        swap(incoming);
     }
 }
 
@@ -60,22 +56,6 @@ template <class T> T *UniquePtr<T>::release() {
     return old;
 }
 
-// Приватные хелперы
-
-template <class T>
-template <class U, std::enable_if_t<std::is_same_v<const U, const T>, int>>
-void UniquePtr<T>::check_deletion() {}
-
-template <class T>
-template <class U, std::enable_if_t<!std::is_same_v<const U, const T>, int>>
-void UniquePtr<T>::check_deletion() {
-    // при несовпадении типов проверяем что базового T виртуальный деструктор
-    struct Check : T {
-        ~Check() override = default;
-    };
-    static_cast<void>(sizeof(Check));
-}
-
 // UniquePtr для массивов.
 
 // Конструкторы и деструктор
@@ -86,7 +66,7 @@ template <class T> UniquePtr<T[]>::UniquePtr(UniquePtr &&other) : pointer(other.
 
 template <class T>
 template <class U, class>
-UniquePtr<T[]>::UniquePtr(UniquePtr<U[]> &&other) : pointer(other.release()) {}
+UniquePtr<T[]>::UniquePtr(UniquePtr<U[]> &&other) : UniquePtr(other.release()) {}
 
 template <class T> UniquePtr<T[]>::~UniquePtr() { destroy_resource(); }
 
@@ -107,17 +87,16 @@ template <class T> UniquePtr<T[]> &UniquePtr<T[]>::operator=(UniquePtr other) {
 }
 
 template <class T> void UniquePtr<T[]>::destroy_resource() {
-    T *empty = nullptr;
-    replace_resource(empty);
+    static_cast<void>(sizeof(T));
+    delete[] release();
 }
 
 template <class T>
 template <class U, class, std::size_t>
 void UniquePtr<T[]>::replace_resource(U *value) {
     if (pointer != value) {
-        T *old = pointer;
-        pointer = value;
-        delete[] old;
+        UniquePtr incoming(value);
+        swap(incoming);
     }
 }
 

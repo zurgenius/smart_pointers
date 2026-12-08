@@ -17,6 +17,8 @@ class SharedPtrOwner {
     // Конструкторы и деструктор
     SharedPtrOwner() = default;
 
+    SharedPtrOwner(SharedPtrControlBlock *value) : block(value) {}
+
     SharedPtrOwner(const SharedPtrOwner &other) : block(other.block) {
         if (block) {
             ++block->owners;
@@ -44,6 +46,7 @@ template <class T> class SharedPtr : public SharedPtrOwner {
     T *pointer = nullptr;
 
     // Можно ли инициализировать T* из U*?
+    // Управляющий блок уничтожает объект по исходному типу U.
     template <class U> using Compatible = std::enable_if_t<std::is_convertible_v<U *, T *>>;
 
   public:
