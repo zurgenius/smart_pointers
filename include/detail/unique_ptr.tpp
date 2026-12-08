@@ -33,6 +33,7 @@ template <class T> UniquePtr<T> &UniquePtr<T>::operator=(UniquePtr other) {
 }
 
 template <class T> void UniquePtr<T>::destroy_resource() {
+    // заставляет компилятор проверить, что полное определение T уже известно в месте, где компилируется удаление.
     static_cast<void>(sizeof(T));
     delete release();
 }
