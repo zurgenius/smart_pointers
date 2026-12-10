@@ -38,6 +38,6 @@ int main() {
     // UniquePtr<int> transferred(std::move(number));
     // std::cout << "Значение передано единственному владельцу: " << *transferred << '\n';
     // std::cout << "Источник пуст: " << (!number ? "true" : "false") << '\n';
-    SharedPtr<Sequence<int>> some_smart_ptr = make_shared<MutableArraySequence<int>>();
+    // SharedPtr<Sequence<int>> some_smart_ptr = make_shared<MutableArraySequence<int>>();
     return 0;
 }

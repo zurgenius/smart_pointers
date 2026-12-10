@@ -4,15 +4,31 @@
 #include <type_traits>
 #include <utility>
 
-struct SharedPtrControlBlock {
+struct SharedPtrControlBlockBase {
     int owners = 1;
 
-    virtual ~SharedPtrControlBlock() = default;
+    virtual ~SharedPtrControlBlockBase() = default;
+};
+
+template <class T> struct SharedPtrControlBlock : SharedPtrControlBlockBase {
+    T *object;
+
+    SharedPtrControlBlock(T *value) : object(value) {}
+
+    ~SharedPtrControlBlock() override { delete object; }
+};
+
+template <class T> struct SharedPtrControlBlock<T[]> : SharedPtrControlBlockBase {
+    T *array;
+
+    SharedPtrControlBlock(T *value) : array(value) {}
+
+    ~SharedPtrControlBlock() override { delete[] array; }
 };
 
 class SharedPtrOwner {
   protected:
-    SharedPtrControlBlock *block = nullptr;
+    SharedPtrControlBlockBase *block = nullptr;
 
     // Конструкторы и деструктор
     SharedPtrOwner() = default;
@@ -30,8 +46,8 @@ class SharedPtrOwner {
     // Операции владения
     void swap_blocks(SharedPtrOwner &other) { block = std::exchange(other.block, block); }
 
-    void replace_block(SharedPtrControlBlock *replacement) {
-        SharedPtrControlBlock *old = block;
+    void replace_block(SharedPtrControlBlockBase *replacement) {
+        SharedPtrControlBlockBase *old = block;
         block = replacement;
         if (old && --old->owners == 0) {
             delete old;

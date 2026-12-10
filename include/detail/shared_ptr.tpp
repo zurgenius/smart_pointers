@@ -1,38 +1,12 @@
-template <class T> struct SharedPtrObjectBlock : SharedPtrControlBlock {
-    T *object;
-
-    // Запоминает объект вместе с исходным типом.
-    SharedPtrObjectBlock(T *value) : object(value) {}
-
-    ~SharedPtrObjectBlock() override { destroy_resource(); }
-
-  private:
-    // Уничтожает объект через указатель исходного типа.
-    void destroy_resource() { delete object; }
-};
-
-template <class T> struct SharedPtrArrayBlock : SharedPtrControlBlock {
-    T *array;
-
-    // Запоминает адрес первого элемента управляемого массива.
-    SharedPtrArrayBlock(T *value) : array(value) {}
-
-    ~SharedPtrArrayBlock() override { destroy_resource(); }
-
-  private:
-    // Уничтожает все элементы и освобождает массив.
-    void destroy_resource() { delete[] array; }
-};
-
 // Создаёт блок и освобождает ресурс при ошибке выделения.
-template <class Block, class U> SharedPtrControlBlock *make_shared_ptr_block(U *value) {
+template <class T, class U> SharedPtrControlBlockBase *make_shared_ptr_block(U *value) {
     if (!value) {
         return nullptr;
     }
     try {
-        return new Block(value);
+        return new SharedPtrControlBlock<T>(value);
     } catch (...) {
-        Block cleanup(value);
+        SharedPtrControlBlock<T> cleanup(value);
         throw;
     }
 }
@@ -88,14 +62,14 @@ template <class T> void SharedPtr<T>::delete_ownership() {
 
 template <class T> void SharedPtr<T>::create_resource() {
     T *value = new T{};
-    SharedPtrControlBlock *replacement = make_shared_ptr_block<SharedPtrObjectBlock<T>>(value);
+    SharedPtrControlBlockBase *replacement = make_shared_ptr_block<T>(value);
     pointer = value;
     replace_block(replacement);
 }
 
 template <class T> void SharedPtr<T>::create_resource(const T &value) {
     T *object = new T(value);
-    SharedPtrControlBlock *replacement = make_shared_ptr_block<SharedPtrObjectBlock<T>>(object);
+    SharedPtrControlBlockBase *replacement = make_shared_ptr_block<T>(object);
     pointer = object;
     replace_block(replacement);
 }
@@ -159,7 +133,7 @@ template <class T> void SharedPtr<T[]>::delete_ownership() {
 
 template <class T> void SharedPtr<T[]>::create_resource(std::size_t size) {
     T *value = new T[size]{};
-    SharedPtrControlBlock *replacement = make_shared_ptr_block<SharedPtrArrayBlock<T>>(value);
+    SharedPtrControlBlockBase *replacement = make_shared_ptr_block<T[]>(value);
     pointer = value;
     replace_block(replacement);
 }
